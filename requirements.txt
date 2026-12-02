@@ -1,0 +1,6 @@
+brother-ql
+setuptools<82.0.0
+pyusb
+Wand
+python-telegram-bot
+python-dotenv

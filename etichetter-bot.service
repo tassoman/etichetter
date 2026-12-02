@@ -1,0 +1,20 @@
+[Unit]
+Description=Etichetter Telegram Brother QL Print Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tassoman
+Group=lp
+WorkingDirectory=/home/tassoman/etichetter
+EnvironmentFile=/home/tassoman/etichetter/.env
+ExecStart=/home/tassoman/etichetter/bin/python /home/tassoman/etichetter/bot.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+EOF

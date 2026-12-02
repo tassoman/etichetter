@@ -1,0 +1,201 @@
+import logging
+from io import BytesIO
+from telegram import (
+    Update,
+    InlineKeyboardMarkup,
+    InlineKeyboardButton,
+    ReplyKeyboardRemove,
+)
+from telegram.ext import ContextTypes
+from app.config import (
+    ALLOWED_USERS,
+    ADMIN_USER_ID,
+    MODEL,
+    LABEL_SIZE,
+    AUDIO_DIR,
+)
+from app.image_processor import prepare_label_bytes
+from app.printer import print_png_bytes, PrinterAlertError
+from app.alerts import send_printer_alert
+
+logger = logging.getLogger(__name__)
+
+
+def is_authorized(user_id: int) -> bool:
+    return not ALLOWED_USERS or user_id in ALLOWED_USERS
+
+
+def is_admin(user_id: int) -> bool:
+    return ADMIN_USER_ID is not None and user_id == ADMIN_USER_ID
+
+
+def build_action_keyboard(user_id: int) -> InlineKeyboardMarkup:
+    rows = [
+        [
+            InlineKeyboardButton("📝 Text / Barcode", callback_data="print:text"),
+            InlineKeyboardButton("🖼️ Photo / Image", callback_data="print:photo"),
+        ]
+    ]
+    if is_admin(user_id):
+        rows.append(
+            [
+                InlineKeyboardButton("👁️ Preview Text", callback_data="preview:text"),
+                InlineKeyboardButton("👁️ Preview Photo", callback_data="preview:photo"),
+            ]
+        )
+    return InlineKeyboardMarkup(rows)
+
+
+async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user_id = update.effective_user.id
+    if not is_authorized(user_id):
+        return
+
+    admin_note = "\n🔧 *Admin mode active:* Preview & `/test_audio` enabled." if is_admin(user_id) else ""
+    instructions = (
+        f"🖨️ **Brother {MODEL} ({LABEL_SIZE}mm) Label Printer**\n\n"
+        "1️⃣ Attach an **image** (photo or file) or a **static sticker**.\n"
+        "2️⃣ Tap **Text / Barcode** or **Photo / Image** to print.\n"
+        f"{admin_note}"
+    )
+
+    await update.message.reply_text(
+        instructions,
+        reply_markup=ReplyKeyboardRemove(),
+        parse_mode="Markdown",
+    )
+
+
+async def cmd_test_audio(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_admin(update.effective_user.id):
+        return
+
+    chat_id = update.effective_chat.id
+
+    if context.args:
+        alert_key = context.args[0].removesuffix(".ogg").removesuffix(".mp3")
+        await send_printer_alert(
+            chat_id,
+            context,
+            PrinterAlertError(alert_key, f"🔊 Test alert: `{alert_key}`"),
+        )
+        return
+
+    audio_files = sorted(
+        p for p in AUDIO_DIR.iterdir() if p.is_file() and p.suffix.lower() in (".ogg", ".mp3")
+    )
+
+    if not audio_files:
+        await update.message.reply_text(
+            f"No `.ogg` or `.mp3` files found in `{AUDIO_DIR}`.",
+            parse_mode="Markdown",
+        )
+        return
+
+    await update.message.reply_text(f"Found {len(audio_files)} audio file(s). Playing back...")
+    for audio_path in audio_files:
+        await send_printer_alert(
+            chat_id,
+            context,
+            PrinterAlertError(audio_path.stem, f"🔊 `{audio_path.name}`"),
+        )
+
+
+async def handle_image(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user_id = update.effective_user.id
+    if not is_authorized(user_id):
+        await update.message.reply_text("Unauthorized user.")
+        return
+
+    msg = update.message
+    if msg.photo:
+        tg_file = await msg.photo[-1].get_file()
+    elif msg.document and msg.document.mime_type and msg.document.mime_type.startswith("image/"):
+        tg_file = await msg.document.get_file()
+    elif msg.sticker and not msg.sticker.is_animated and not msg.sticker.is_video:
+        tg_file = await msg.sticker.get_file()
+    else:
+        return
+
+    raw_bytes = bytes(await tg_file.download_as_bytearray())
+    context.user_data["pending_image"] = raw_bytes
+
+    await msg.reply_text(
+        "Select print mode:",
+        reply_markup=build_action_keyboard(user_id),
+    )
+
+
+async def handle_unsupported_attachment(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_authorized(update.effective_user.id):
+        return
+
+    await update.message.reply_text(
+        "🚫 Only images (photos or PNG/JPG/WEBP files) and static stickers are allowed."
+    )
+
+
+async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    await query.answer()
+
+    user_id = query.from_user.id
+    if not is_authorized(user_id):
+        return
+
+    data = query.data or ""
+    raw_bytes = context.user_data.get("pending_image")
+
+    if not raw_bytes:
+        await query.edit_message_text("⚠️ Image expired. Please attach an image or sticker again.")
+        return
+
+    # Admin-only preview actions
+    if data.startswith("preview:"):
+        if not is_admin(user_id):
+            await query.answer("Admin only.", show_alert=True)
+            return
+
+        mode = data.split(":", 1)[1]
+        await query.edit_message_text(f"Generating preview ({mode} mode)...")
+        try:
+            processed_png = prepare_label_bytes(raw_bytes, mode)
+            await query.delete_message()
+            await query.message.reply_document(
+                document=BytesIO(processed_png),
+                filename=f"preview_{mode}.png",
+                caption=f"👁️ Preview ({mode} mode)",
+            )
+            await query.message.reply_text(
+                "Ready to print? Choose a mode:",
+                reply_markup=build_action_keyboard(user_id),
+            )
+        except Exception as e:
+            logger.exception("Preview generation failed")
+            await query.edit_message_text(f"❌ Preview failed: {e}")
+        return
+
+    # Print actions ("print:text" or "print:photo")
+    if data.startswith("print:"):
+        mode = data.split(":", 1)[1]
+        label_name = "Text / Barcode" if mode == "text" else "Photo / Image"
+        await query.edit_message_text(f"🖨️ Printing ({label_name})...")
+
+        try:
+            processed_png = prepare_label_bytes(raw_bytes, mode)
+            print_png_bytes(processed_png)
+            context.user_data.pop("pending_image", None)
+            await query.edit_message_text(
+                f"✅ Printed ({label_name})!\n\n📎 Attach another image or sticker to print again."
+            )
+        except PrinterAlertError as alert_err:
+            await query.edit_message_text("❌ Print aborted (see alert below).")
+            await send_printer_alert(query.message.chat_id, context, alert_err)
+        except Exception as e:
+            logger.exception("Print failed")
+            await query.edit_message_text("❌ Print failed.")
+            await send_printer_alert(
+                query.message.chat_id,
+                context,
+                PrinterAlertError("print_error", f"⚠️ Error: {e}"),
+            )

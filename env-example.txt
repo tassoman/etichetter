@@ -1,0 +1,10 @@
+BROTHER_QL_BACKEND=linux_kernel
+BROTHER_QL_PRINTER=file:///dev/usb/lp0
+BROTHER_QL_MODEL=QL-650TD
+BROTHER_QL_LABEL=62
+BROTHER_QL_WIDTH=696
+
+ADMIN_TELEGRAM_USER=123456
+TELEGRAM_BOT_TOKEN=your_bot_token_here
+# Optional: restrict printing to your Telegram numeric user ID(s)
+ALLOWED_TELEGRAM_USERS=

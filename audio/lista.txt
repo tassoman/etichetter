@@ -1,0 +1,5 @@
+• not_connected.ogg (or .mp3) — Printer unplugged, powered off, or /dev/usb/lp0 missing/unreadable
+• no_paper.ogg (or .mp3) — Paper roll finished / end of media
+• cover_open.ogg (or .mp3) — Printer top cover is open
+• wrong_label.ogg (or .mp3) — Wrong tape width installed (not 62mm)
+• print_error.ogg (or .mp3) — Generic fallback alert if any other error occurs (or if one of the files above is missing)

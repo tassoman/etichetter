@@ -1,6 +1,6 @@
 [Unit]
 Description=Etichetter Telegram Brother QL Print Bot
-After=network-online.target
+After=network-online.target bluetooth.service bt-agent-etichetter.service
 Wants=network-online.target
 
 [Service]
@@ -9,11 +9,22 @@ User=tassoman
 Group=lp
 WorkingDirectory=/home/tassoman/etichetter
 EnvironmentFile=/home/tassoman/etichetter/.env
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
 ExecStart=/home/tassoman/etichetter/bin/python /home/tassoman/etichetter/bot.py
 Restart=always
 RestartSec=5
 StandardOutput=journal
 StandardError=journal
 
+# --- SICUREZZA E SANDBOX ---
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+
 [Install]
 WantedBy=multi-user.target
+

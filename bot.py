@@ -8,6 +8,7 @@ from telegram.ext import (
     filters,
 )
 from app.config import BOT_TOKEN, AUDIO_DIR, LOG_LEVEL
+from app.bluetooth import setup_bluetooth_obex, shutdown_bluetooth_obex
 from app.handlers import (
     cmd_start,
     cmd_test_audio,
@@ -49,7 +50,13 @@ def main() -> None:
     )
 
     AUDIO_DIR.mkdir(exist_ok=True)
-    app = Application.builder().token(BOT_TOKEN).build()
+    app = (
+        Application.builder()
+        .token(BOT_TOKEN)
+        .post_init(setup_bluetooth_obex)
+        .post_shutdown(shutdown_bluetooth_obex)
+        .build()
+    )
 
     # Commands
     app.add_handler(CommandHandler("start", cmd_start))

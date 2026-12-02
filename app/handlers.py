@@ -15,7 +15,7 @@ from app.config import (
     AUDIO_DIR,
 )
 from app.image_processor import prepare_label_bytes
-from app.printer import print_png_bytes, PrinterAlertError
+from app.printer import print_png_bytes, prepare_photo_preview, PrinterAlertError
 from app.alerts import send_printer_alert
 
 logger = logging.getLogger(__name__)
@@ -160,6 +160,8 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await query.edit_message_text(f"Generating preview ({mode} mode)...")
         try:
             processed_png = prepare_label_bytes(raw_bytes, mode)
+            if mode == "photo":
+                processed_png = prepare_photo_preview(processed_png)
             await query.delete_message()
             await query.message.reply_document(
                 document=BytesIO(processed_png),
@@ -183,7 +185,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
         try:
             processed_png = prepare_label_bytes(raw_bytes, mode)
-            print_png_bytes(processed_png)
+            print_png_bytes(processed_png, dither=mode == "photo")
             context.user_data.pop("pending_image", None)
             await query.edit_message_text(
                 f"✅ Printed ({label_name})!\n\n📎 Attach another image or sticker to print again."

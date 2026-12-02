@@ -3,6 +3,7 @@ import logging
 from io import BytesIO
 from pathlib import Path
 from PIL import Image as PILImage
+from PIL import ImageOps
 from brother_ql.conversion import convert
 from brother_ql.backends.helpers import send
 from brother_ql.raster import BrotherQLRaster
@@ -39,7 +40,20 @@ def check_device_available() -> None:
             raise PrinterAlertError("not_connected", "🔒 Permission denied accessing printer device.")
 
 
-def print_png_bytes(png_bytes: bytes) -> None:
+def prepare_photo_preview(png_bytes: bytes) -> bytes:
+    with PILImage.open(BytesIO(png_bytes)) as image:
+        printer_image = ImageOps.invert(image.convert("L"))
+        printer_image = printer_image.convert(
+            "1",
+            dither=PILImage.Dither.FLOYDSTEINBERG,
+        )
+        preview_image = ImageOps.invert(printer_image.convert("L"))
+        preview = BytesIO()
+        preview_image.save(preview, format="PNG")
+        return preview.getvalue()
+
+
+def print_png_bytes(png_bytes: bytes, *, dither: bool = False) -> None:
     check_device_available()
 
     pil_img = PILImage.open(BytesIO(png_bytes))
@@ -51,7 +65,7 @@ def print_png_bytes(png_bytes: bytes) -> None:
         label=LABEL_SIZE,
         rotate="0",
         threshold=70.0,
-        dither=False,
+        dither=dither,
         compress=False,
         red=False,
         dpi_600=False,

@@ -1,4 +1,5 @@
 .env
+preview/
 
 app/__pycache__/
 pyvenv.cfg

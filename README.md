@@ -170,21 +170,18 @@ The utility uses ImageMagick (`magick`) and the local virtual environment's `bro
 
 ## Updating
 
-Stop the running service before an update if needed:
+Stop the bot, pull the latest code, and upgrade all Python packages:
 
 ```bash
 sudo systemctl stop etichetter-bot.service
 cd /path/to/etichetter
 git pull --ff-only
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install --upgrade -r requirements.txt
+.venv/bin/pip install -r requirements.txt
+.venv/bin/pip-review -a
 sudo systemctl start etichetter-bot.service
 ```
 
-After updating, check for new variables in `env-example.txt` and merge them into `.env`. Review service paths in `etichetter-bot.service` if the installation layout changed.
-
-Check service health and logs:
+After updating, compare `env-example.txt` with `.env` and check the service logs:
 
 ```bash
 sudo systemctl status etichetter-bot.service

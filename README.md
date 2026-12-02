@@ -1,3 +1,7 @@
+[![GitHub stars](https://img.shields.io/github/stars/tassoman/etichetter?style=for-the-badge)](https://github.com/tassoman/etichetter/stargazers) [![GitHub forks](https://img.shields.io/github/forks/tassoman/etichetter?style=for-the-badge)](https://github.com/tassoman/etichetter/forks) [![GitHub issues](https://img.shields.io/github/issues/tassoman/etichetter?style=for-the-badge)](https://github.com/tassoman/etichetter/issues) [![License](https://img.shields.io/github/license/tassoman/etichetter?style=for-the-badge)](https://github.com/tassoman/etichetter/blob/main/LICENSE) [![Code size](https://img.shields.io/github/languages/code-size/tassoman/etichetter?style=for-the-badge)](https://github.com/tassoman/etichetter)
+
+[![Sponsor on Ko-fi](https://img.shields.io/badge/Sponsor-Ko--fi-ff5e5b?style=for-the-badge&logo=ko-fi)](https://ko-fi.com/tassoman)
+
 # Etichetter
 
 Etichetter is a Telegram bot that turns photos, image files, and static stickers received in a chat into labels for a Brother QL printer. It accepts images from authorized Telegram users, offers separate text/barcode and photo processing modes, creates a monochrome preview for administrators, and sends the processed image to the configured Brother QL device through `brother-ql`. The project also detects common printer problems, reports them in Telegram, and includes optional alert audio and shell utilities for direct image printing.
@@ -227,3 +231,5 @@ etichetter-bot.service
                      Example systemd service definition
 requirements.txt     Python dependencies
 ```
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/L3I72B94LT)

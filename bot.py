@@ -1,3 +1,4 @@
+import argparse
 import logging
 from telegram.ext import (
     Application,
@@ -6,7 +7,7 @@ from telegram.ext import (
     CallbackQueryHandler,
     filters,
 )
-from app.config import BOT_TOKEN, AUDIO_DIR
+from app.config import BOT_TOKEN, AUDIO_DIR, LOG_LEVEL
 from app.handlers import (
     cmd_start,
     cmd_test_audio,
@@ -15,13 +16,38 @@ from app.handlers import (
     handle_callback,
 )
 
-logging.basicConfig(
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    level=logging.INFO,
-)
+LOG_LEVEL_CHOICES = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+
+
+def parse_log_level(value: str) -> str:
+    level = value.upper()
+    if level not in LOG_LEVEL_CHOICES:
+        raise argparse.ArgumentTypeError(
+            f"invalid log level {value!r}; choose from {', '.join(LOG_LEVEL_CHOICES)}"
+        )
+    return level
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--log-level",
+        type=parse_log_level,
+        choices=LOG_LEVEL_CHOICES,
+        default=LOG_LEVEL,
+        help=f"Set the logging level (default: {LOG_LEVEL})",
+    )
+    return parser.parse_args(argv)
 
 
 def main() -> None:
+    args = parse_args()
+
+    logging.basicConfig(
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        level=args.log_level,
+    )
+
     AUDIO_DIR.mkdir(exist_ok=True)
     app = Application.builder().token(BOT_TOKEN).build()
 

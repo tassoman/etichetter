@@ -8,6 +8,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 AUDIO_DIR = BASE_DIR / "audio"
 
 BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 ADMIN_USER_ID = int(os.environ["ADMIN_TELEGRAM_USER"]) if os.getenv("ADMIN_TELEGRAM_USER") else None
 ALLOWED_USERS = {
     int(uid)

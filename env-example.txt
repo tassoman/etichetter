@@ -4,6 +4,8 @@ BROTHER_QL_MODEL=QL-650TD
 BROTHER_QL_LABEL=62
 BROTHER_QL_WIDTH=696
 
+LOG_LEVEL=WARNING
+
 ADMIN_TELEGRAM_USER=123456
 TELEGRAM_BOT_TOKEN=your_bot_token_here
 # Optional: restrict printing to your Telegram numeric user ID(s)

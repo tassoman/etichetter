@@ -32,8 +32,8 @@ _DEFAULT_STATE: dict[str, str | None] = {
     "last_offline_detail": None,
     "heartbeat_at": None,
     "private_ip": None,
-    "public_ip": None,
-    "public_ip_family": None,
+    "public_ipv4": None,
+    "public_ipv6": None,
 }
 
 _HEARTBEAT_TASK_KEY = "status_heartbeat_task"
@@ -135,8 +135,8 @@ def save_state(state: dict[str, str | None]) -> None:
 
 def record_online(
     private_ip: str | None = None,
-    public_ip: str | None = None,
-    family: str | None = None,
+    public_ipv4: str | None = None,
+    public_ipv6: str | None = None,
 ) -> dict[str, str | None]:
     state = load_state()
     now = _now()
@@ -147,9 +147,12 @@ def record_online(
     state["heartbeat_at"] = _iso(now)
     if private_ip is not None:
         state["private_ip"] = private_ip
-    if public_ip is not None:
-        state["public_ip"] = public_ip
-        state["public_ip_family"] = family
+    if public_ipv4 is not None:
+        # IPv4 is reliable: drop any previously stored IPv6 fallback.
+        state["public_ipv4"] = public_ipv4
+        state["public_ipv6"] = None
+    elif public_ipv6 is not None:
+        state["public_ipv6"] = public_ipv6
     save_state(state)
     return state
 
@@ -215,8 +218,8 @@ def _online_message(
     reason_code: str | None,
     reason_detail: str | None,
     private_ip: str,
-    public_ip: str | None,
-    family: str | None,
+    public_ipv4: str | None,
+    public_ipv6: str | None,
 ) -> str:
     lines = ["🟢 Bot online"]
     if downtime is not None:
@@ -224,7 +227,7 @@ def _online_message(
         lines.append(f"⏱️ Was offline for {format_duration(downtime)}")
         lines.append(f"📋 Reason: {describe_reason(reason_code, reason_detail)}")
     lines.append("")
-    lines.append(format_ips(private_ip, public_ip, family))
+    lines.append(format_ips(private_ip, public_ipv4, public_ipv6))
     return "\n".join(lines)
 
 
@@ -255,8 +258,8 @@ def build_status_text(started_at: datetime | None = None) -> str:
     lines.append(
         format_ips(
             state.get("private_ip") or "unknown",
-            state.get("public_ip"),
-            state.get("public_ip_family"),
+            state.get("public_ipv4"),
+            state.get("public_ipv6"),
         )
     )
     return "\n".join(lines)
@@ -266,37 +269,55 @@ def build_status_text(started_at: datetime | None = None) -> str:
 # IP change detection
 # --------------------------------------------------------------------------- #
 async def _check_ip_change(app) -> None:
-    state = load_state()
-    private_ip, public_ip, family = await collect_ips()
+    """Notify only when an address actually changed since the previous status.
 
-    if public_ip is None:
-        logger.warning("IP check skipped: public IP unavailable")
+    IPv4 is the primary address. IPv6 is only consulted when the IPv4 lookup is
+    unavailable, and it is only compared against a previously observed IPv6
+    value. Whenever IPv4 is available the stored IPv6 is discarded, so a
+    transient IPv4 failure (interface flap) can never produce a false
+    "IP changed" notification.
+    """
+    state = load_state()
+    private_ip, public_ipv4, public_ipv6 = await collect_ips()
+
+    if public_ipv4 is None and public_ipv6 is None:
+        logger.warning("IP check skipped: no public address available")
         return
 
     old_private = state.get("private_ip")
-    old_public = state.get("public_ip")
+    old_ipv4 = state.get("public_ipv4")
+    old_ipv6 = state.get("public_ipv6")
 
+    # A failed private lookup must not be treated as a change.
     if private_ip == "unknown" and old_private:
         private_ip = old_private
 
-    if private_ip == old_private and public_ip == old_public:
-        return
+    changes: list[str] = []
+    if old_private and private_ip != old_private:
+        changes.append(f"private {old_private} -> {private_ip}")
+
+    if public_ipv4 is not None:
+        # IPv4 is reliable: it is the only address that matters.
+        if old_ipv4 and public_ipv4 != old_ipv4:
+            changes.append(f"public IPv4 {old_ipv4} -> {public_ipv4}")
+        state["public_ipv4"] = public_ipv4
+        state["public_ipv6"] = None
+    else:
+        # IPv4 unavailable: fall back to IPv6, compared only with a previous IPv6.
+        if old_ipv6 and public_ipv6 != old_ipv6:
+            changes.append(f"public IPv6 {old_ipv6} -> {public_ipv6}")
+        state["public_ipv6"] = public_ipv6
 
     state["private_ip"] = private_ip
-    state["public_ip"] = public_ip
-    state["public_ip_family"] = family
     save_state(state)
 
-    logger.warning(
-        "IP address changed: private %s -> %s, public %s -> %s",
-        old_private,
-        private_ip,
-        old_public,
-        public_ip,
-    )
+    if not changes:
+        return
+
+    logger.warning("IP address changed: %s", "; ".join(changes))
     await _notify(
         app,
-        "🌐 IP address changed\n\n" + format_ips(private_ip, public_ip, family),
+        "🌐 IP address changed\n\n" + format_ips(private_ip, public_ipv4, public_ipv6),
     )
 
 
@@ -370,8 +391,8 @@ async def heartbeat_loop(app) -> None:
                     "connection_lost",
                     None,
                     state.get("private_ip") or "unknown",
-                    state.get("public_ip"),
-                    state.get("public_ip_family"),
+                    state.get("public_ipv4"),
+                    state.get("public_ipv6"),
                 ),
             )
             record_online()
@@ -415,8 +436,8 @@ async def on_startup(app) -> None:
             downtime = _now() - last_seen
         reason_code = "unexpected"
 
-    private_ip, public_ip, family = await collect_ips()
-    record_online(private_ip=private_ip, public_ip=public_ip, family=family)
+    private_ip, public_ipv4, public_ipv6 = await collect_ips()
+    record_online(private_ip=private_ip, public_ipv4=public_ipv4, public_ipv6=public_ipv6)
 
     logger.warning(
         "Bot online (previous status: %s, downtime: %s)",
@@ -425,7 +446,9 @@ async def on_startup(app) -> None:
     )
     await _notify(
         app,
-        _online_message(downtime, reason_code, reason_detail, private_ip, public_ip, family),
+        _online_message(
+            downtime, reason_code, reason_detail, private_ip, public_ipv4, public_ipv6
+        ),
     )
 
     task = asyncio.create_task(heartbeat_loop(app), name="status-heartbeat")

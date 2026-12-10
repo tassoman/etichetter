@@ -52,17 +52,18 @@ async def _fetch_ip(client: httpx.AsyncClient, url: str) -> str | None:
     return None
 
 
-async def get_public_ip() -> tuple[str | None, str | None]:
-    """Return ``(address, family)`` for the public IP, or ``(None, None)``.
+async def get_public_ips() -> tuple[str | None, str | None]:
+    """Return ``(ipv4, ipv6)`` for the public addresses.
 
     IPv4 is preferred; the IPv6 endpoint is only queried when the IPv4 lookup
-    fails for any reason.
+    fails for any reason. At most one of the two values is non-``None`` per
+    call, which keeps the request rate inside the service's policy.
     """
     async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
         try:
             address = await _fetch_ip(client, PUBLIC_IP_URL)
             if address:
-                return address, "IPv4"
+                return address, None
             logger.warning("Public IPv4 lookup returned no address from %s", PUBLIC_IP_URL)
         except Exception as exc:  # noqa: BLE001 - best effort, never raise
             logger.warning("Public IPv4 lookup failed (%s): %s", PUBLIC_IP_URL, exc)
@@ -74,7 +75,7 @@ async def get_public_ip() -> tuple[str | None, str | None]:
                     "Public IPv4 unavailable, falling back to IPv6 address from %s",
                     PUBLIC_IP_FALLBACK_URL,
                 )
-                return address, "IPv6"
+                return None, address
             logger.warning(
                 "Public IPv6 lookup returned no address from %s", PUBLIC_IP_FALLBACK_URL
             )
@@ -85,16 +86,27 @@ async def get_public_ip() -> tuple[str | None, str | None]:
 
 
 async def collect_ips() -> tuple[str, str | None, str | None]:
-    """Return ``(private_ip, public_ip, public_ip_family)``."""
+    """Return ``(private_ip, public_ipv4, public_ipv6)``."""
     private_ip = get_private_ip()
-    public_ip, family = await get_public_ip()
-    return private_ip, public_ip, family
+    ipv4, ipv6 = await get_public_ips()
+    return private_ip, ipv4, ipv6
 
 
-def format_ips(private_ip: str, public_ip: str | None, family: str | None) -> str:
-    """Render the network block used in Telegram messages."""
-    if public_ip:
-        public_line = f"Public:  {public_ip} ({family})"
+def format_ips(
+    private_ip: str,
+    public_ipv4: str | None,
+    public_ipv6: str | None,
+) -> str:
+    """Render the network block used in Telegram messages.
+
+    IPv4 is the primary address. IPv6 is shown only when IPv4 is unavailable,
+    i.e. when it is the fallback that was actually used.
+    """
+    lines = ["🌐 Network", f"Private: {private_ip}"]
+    if public_ipv4:
+        lines.append(f"Public:  {public_ipv4} (IPv4)")
+    elif public_ipv6:
+        lines.append(f"Public:  {public_ipv6} (IPv6)")
     else:
-        public_line = "Public:  unavailable"
-    return f"🌐 Network\nPrivate: {private_ip}\n{public_line}"
+        lines.append("Public:  unavailable")
+    return "\n".join(lines)

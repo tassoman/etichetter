@@ -23,18 +23,99 @@ permissions:
   contents: read
 
 jobs:
+  # -------------------------------------------------------------------------
+  # Work out which Python releases to test.
+  #
+  # "Stable" is resolved at run time instead of hardcoded, so the day a new
+  # Python minor ships this matrix picks it up without a code change.
+  # version.py holds the rule (stable = a release with no alpha/beta/rc/dev
+  # marker) and is unit tested in tests/test_version.py.
+  #
+  # Only the floor is written down, in version.py as MINIMUM_MINOR. That is the
+  # single place a human needs to edit, and only when dropping support for an
+  # older interpreter on purpose.
+  # -------------------------------------------------------------------------
+  python-versions:
+    name: Resolve Python versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.value }}
+      stable: ${{ steps.stable.outputs.value }}
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Resolve the current stable release
+        id: stable
+        # Uses the runner's preinstalled python3: setup-python would be slower
+        # and this job gates the whole matrix.
+        env:
+          RELEASES_URL: https://www.python.org/api/v2/downloads/release/?is_published=true
+        run: |
+          set -euo pipefail
+
+          # Ask python.org rather than trusting the runner image, which can lag
+          # behind a new release by weeks.
+          candidates="$(
+            curl -fsSL --max-time 20 "${RELEASES_URL}" \
+            | python3 -c 'import json,sys; print(",".join(r["name"].replace("Python ","") for r in json.load(sys.stdin)))' \
+            || true
+          )"
+
+          if [ -z "${candidates}" ]; then
+            echo "::warning::Could not fetch the release list; falling back to the runner interpreter."
+            candidates="$(python3 --version | cut -d' ' -f2)"
+          fi
+
+          stable="$(printf '%s' "${candidates}" | python3 -c \
+            'import sys, version; print(version.stable_minor(sys.stdin.read().split(",")))')"
+
+          echo "value=${stable}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved stable Python: **${stable}**" >> "${GITHUB_STEP_SUMMARY}"
+
+          # A resolved stable below the supported floor means MINIMUM_MINOR is
+          # ahead of reality (for example after a botched edit).
+          floor="$(python3 -c 'import version; print(version.MINIMUM_MINOR)')"
+          if ! python3 -c "import sys, version; sys.exit(0 if version.minimum_satisfied('${stable}') else 1)"; then
+            echo "::error::Stable Python ${stable} is below the supported floor ${floor}."
+            exit 1
+          fi
+
+      - name: Build the matrix
+        id: matrix
+        # Floor version plus stable, de-duplicated. Distinct entries keep the
+        # check names unambiguous when one minor is broken.
+        run: |
+          set -euo pipefail
+          floor="$(python3 -c 'import version; print(version.MINIMUM_MINOR)')"
+          stable="${{ steps.stable.outputs.value }}"
+
+          if [ "${stable}" = "${floor}" ]; then
+            matrix="[\"${floor}\"]"
+          else
+            matrix="[\"${floor}\", \"${stable}\"]"
+          fi
+
+          echo "value=${matrix}" >> "${GITHUB_OUTPUT}"
+          echo "Matrix: ${matrix}" >> "${GITHUB_STEP_SUMMARY}"
+
   tests:
     name: pytest (Python ${{ matrix.python-version }})
+    needs: python-versions
     runs-on: ubuntu-latest
 
     strategy:
       # Do not cancel the other Python versions when one fails: knowing that
-      # only 3.14 broke, or only 3.11, is useful information.
+      # only stable broke, or only the floor, is useful information.
       fail-fast: false
       matrix:
-        # Floor (what README promises / Pillow requires) and the version the
-        # project actually runs in production.
-        python-version: ["3.12", "3.14"]
+        # Both entries come from the resolver job: the floor from
+        # version.MINIMUM_MINOR and the newest stable release from python.org.
+        # Nothing is pinned here on purpose, so a new Python release is tested
+        # from the day it ships without editing this file.
+        python-version: ${{ fromJSON(needs.python-versions.outputs.matrix) }}
 
     steps:
       - name: Check out the repository
@@ -78,11 +159,44 @@ jobs:
         run: python -m pytest
 
       - name: Upload coverage report
-        # Only one matrix entry needs to publish it.
-        if: matrix.python-version == '3.14'
+        # One matrix entry is enough. Compare against the resolved stable
+        # version rather than a hardcoded number, which would stop matching
+        # the moment a new release ships.
+        if: matrix.python-version == needs.python-versions.outputs.stable
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report
           path: .coverage
           if-no-files-found: ignore
           retention-days: 7
+
+  # -------------------------------------------------------------------------
+  # Stable gate for branch protection.
+  #
+  # The matrix job names include the Python version ("pytest (Python 3.15)"),
+  # and that version changes on its own when a new release ships. A required
+  # status check is matched by name, so requiring a versioned name would block
+  # every pull request the day the matrix switches.
+  #
+  # This job has a fixed name, runs only if every matrix entry succeeded, and
+  # is the check to require in the branch protection settings.
+  # -------------------------------------------------------------------------
+  tests-passed:
+    name: tests-passed
+    needs: [python-versions, tests]
+    # Runs even when the matrix failed, so the conclusion is always reported.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      # A skipped or cancelled matrix is not a success: only an explicit
+      # "success" from every matrix entry may pass this gate.
+      - name: Verify every Python version passed
+        if: needs.tests.result != 'success'
+        run: |
+          echo "::error::Test matrix did not fully succeed (result: ${{ needs.tests.result }})."
+          exit 1
+
+      - name: All matrix entries passed
+        run: |
+          echo "Tested Python: ${{ needs.python-versions.outputs.matrix }}"
+          echo "Stable release: ${{ needs.python-versions.outputs.stable }}"

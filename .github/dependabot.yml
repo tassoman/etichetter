@@ -1,0 +1,90 @@
+# Dependabot configuration
+#
+# Dependabot is the GitHub-native bot that opens pull requests when a dependency
+# is outdated OR when one is affected by a CVE.
+#
+# Two layers of CVE protection are in place and they are complementary:
+#   * Dependabot raises PRs for known advisories (fixes, when a version exists)
+#   * .github/workflows/dependency-audit.yml fails the build if a vulnerable
+#     version is what requirements.txt actually resolves to
+#
+# The tests workflow then runs on those PRs, so an upgrade that breaks something
+# is visible before it can be merged.
+#
+# Note on structure: only ONE entry per (ecosystem, directory) pair is allowed.
+# Production and test dependencies both live in the repository root, so they
+# share a single "pip" entry and are separated by name patterns inside `groups`
+# instead of by separate entries. Two "pip" + "/" entries would be rejected.
+#
+# Docs: https://docs.github.com/code-security/dependabot/dependabot-options-reference
+
+version: 2
+
+updates:
+  # -------------------------------------------------------------------------
+  # Python dependencies: requirements.txt + requirements-dev.txt
+  # -------------------------------------------------------------------------
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Rome"
+    open-pull-requests-limit: 5
+
+    # Group updates into a few reviewable PRs instead of one PR per package.
+    # Order matters: a dependency matching the first group goes there.
+    groups:
+      # Test tooling. Never runs in production, so it gets its own PR that can
+      # be reviewed and merged without touching the bot's behaviour.
+      test-tools:
+        patterns:
+          - "pytest"
+          - "pytest-*"
+          - "coverage"
+          - "iniconfig"
+          - "pluggy"
+          - "pygments"
+        update-types: ["minor", "patch"]
+
+      # Everything that ships with the bot. Patch and minor bumps arrive
+      # together; major bumps deliberately come as separate PRs because they
+      # need real thought (python-telegram-bot 22 -> 23, for instance).
+      production-minor-and-patch:
+        patterns: ["*"]
+        exclude-patterns:
+          - "pytest"
+          - "pytest-*"
+          - "coverage"
+          - "iniconfig"
+          - "pluggy"
+          - "pygments"
+        update-types: ["minor", "patch"]
+
+    commit-message:
+      prefix: "deps"
+    labels:
+      - "dependencies"
+      - "python"
+
+  # -------------------------------------------------------------------------
+  # GitHub Actions themselves. Actions are code too: an outdated action is a
+  # supply-chain risk, and a tag can be moved.
+  # -------------------------------------------------------------------------
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Rome"
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
+    labels:
+      - "dependencies"
+      - "github-actions"

@@ -1,0 +1,202 @@
+name: Tests
+
+# Run on every push to any branch, and on every pull request targeting any
+# branch. That is the cheapest way to catch a regression early: the author of
+# the commit learns about a broken test before review.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+  # Allows running the workflow by hand from the Actions tab.
+  workflow_dispatch:
+
+# If you push twice in quick succession, cancel the older run: only the newest
+# commit matters. This keeps the queue short and saves CI minutes.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+# The workflow only needs to read the repository.
+permissions:
+  contents: read
+
+jobs:
+  # -------------------------------------------------------------------------
+  # Work out which Python releases to test.
+  #
+  # "Stable" is resolved at run time instead of hardcoded, so the day a new
+  # Python minor ships this matrix picks it up without a code change.
+  # version.py holds the rule (stable = a release with no alpha/beta/rc/dev
+  # marker) and is unit tested in tests/test_version.py.
+  #
+  # Only the floor is written down, in version.py as MINIMUM_MINOR. That is the
+  # single place a human needs to edit, and only when dropping support for an
+  # older interpreter on purpose.
+  # -------------------------------------------------------------------------
+  python-versions:
+    name: Resolve Python versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.value }}
+      stable: ${{ steps.stable.outputs.value }}
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Resolve the current stable release
+        id: stable
+        # Uses the runner's preinstalled python3: setup-python would be slower
+        # and this job gates the whole matrix.
+        env:
+          RELEASES_URL: https://www.python.org/api/v2/downloads/release/?is_published=true
+        run: |
+          set -euo pipefail
+
+          # Ask python.org rather than trusting the runner image, which can lag
+          # behind a new release by weeks.
+          candidates="$(
+            curl -fsSL --max-time 20 "${RELEASES_URL}" \
+            | python3 -c 'import json,sys; print(",".join(r["name"].replace("Python ","") for r in json.load(sys.stdin)))' \
+            || true
+          )"
+
+          if [ -z "${candidates}" ]; then
+            echo "::warning::Could not fetch the release list; falling back to the runner interpreter."
+            candidates="$(python3 --version | cut -d' ' -f2)"
+          fi
+
+          stable="$(printf '%s' "${candidates}" | python3 -c \
+            'import sys, version; print(version.stable_minor(sys.stdin.read().split(",")))')"
+
+          echo "value=${stable}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved stable Python: **${stable}**" >> "${GITHUB_STEP_SUMMARY}"
+
+          # A resolved stable below the supported floor means MINIMUM_MINOR is
+          # ahead of reality (for example after a botched edit).
+          floor="$(python3 -c 'import version; print(version.MINIMUM_MINOR)')"
+          if ! python3 -c "import sys, version; sys.exit(0 if version.minimum_satisfied('${stable}') else 1)"; then
+            echo "::error::Stable Python ${stable} is below the supported floor ${floor}."
+            exit 1
+          fi
+
+      - name: Build the matrix
+        id: matrix
+        # Floor version plus stable, de-duplicated. Distinct entries keep the
+        # check names unambiguous when one minor is broken.
+        run: |
+          set -euo pipefail
+          floor="$(python3 -c 'import version; print(version.MINIMUM_MINOR)')"
+          stable="${{ steps.stable.outputs.value }}"
+
+          if [ "${stable}" = "${floor}" ]; then
+            matrix="[\"${floor}\"]"
+          else
+            matrix="[\"${floor}\", \"${stable}\"]"
+          fi
+
+          echo "value=${matrix}" >> "${GITHUB_OUTPUT}"
+          echo "Matrix: ${matrix}" >> "${GITHUB_STEP_SUMMARY}"
+
+  tests:
+    name: pytest (Python ${{ matrix.python-version }})
+    needs: python-versions
+    runs-on: ubuntu-latest
+
+    strategy:
+      # Do not cancel the other Python versions when one fails: knowing that
+      # only stable broke, or only the floor, is useful information.
+      fail-fast: false
+      matrix:
+        # Both entries come from the resolver job: the floor from
+        # version.MINIMUM_MINOR and the newest stable release from python.org.
+        # Nothing is pinned here on purpose, so a new Python release is tested
+        # from the day it ships without editing this file.
+        python-version: ${{ fromJSON(needs.python-versions.outputs.matrix) }}
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install system libraries
+        # Wand is only a wrapper: the image code needs the native ImageMagick
+        # library, which the GitHub runner does not ship.
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            imagemagick libmagickwand-dev
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pip install -r requirements.txt
+
+      - name: Report ImageMagick version
+        # Printed once so a future failures can be tied to a library upgrade.
+        run: magick -version || convert -version
+
+      - name: Run the test suite
+        env:
+          # The tests set their own fake values; this keeps the intent explicit
+          # and mirrors what tests/conftest.py does.
+          TELEGRAM_BOT_TOKEN: test-token-not-a-real-token
+          # ImageMagick is installed above on purpose, so a missing library must
+          # fail the build instead of silently skipping the image tests.
+          ETICHETTER_REQUIRE_MAGICK: "1"
+        run: python -m pytest
+
+      - name: Upload coverage report
+        # One matrix entry is enough. Compare against the resolved stable
+        # version rather than a hardcoded number, which would stop matching
+        # the moment a new release ships.
+        if: matrix.python-version == needs.python-versions.outputs.stable
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: .coverage
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # -------------------------------------------------------------------------
+  # Stable gate for branch protection.
+  #
+  # The matrix job names include the Python version ("pytest (Python 3.15)"),
+  # and that version changes on its own when a new release ships. A required
+  # status check is matched by name, so requiring a versioned name would block
+  # every pull request the day the matrix switches.
+  #
+  # This job has a fixed name, runs only if every matrix entry succeeded, and
+  # is the check to require in the branch protection settings.
+  # -------------------------------------------------------------------------
+  tests-passed:
+    name: tests-passed
+    needs: [python-versions, tests]
+    # Runs even when the matrix failed, so the conclusion is always reported.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      # A skipped or cancelled matrix is not a success: only an explicit
+      # "success" from every matrix entry may pass this gate.
+      - name: Verify every Python version passed
+        if: needs.tests.result != 'success'
+        run: |
+          echo "::error::Test matrix did not fully succeed (result: ${{ needs.tests.result }})."
+          exit 1
+
+      - name: All matrix entries passed
+        run: |
+          echo "Tested Python: ${{ needs.python-versions.outputs.matrix }}"
+          echo "Stable release: ${{ needs.python-versions.outputs.stable }}"

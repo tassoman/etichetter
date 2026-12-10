@@ -13,6 +13,7 @@ Etichetter is a Telegram bot that turns photos, image files, and static stickers
   - **Text / Barcode:** Otsu-thresholded bi-level output for crisp text and codes
   - **Photo / Image:** Gamma-adjusted grayscale output with monochrome dithering
 - Optional Telegram user allowlist and administrator-only previews and audio tests
+- Administrator status reports: online/offline transitions with downtime and reason, plus private and public IP addresses
 - Brother QL device validation and Telegram alerts for missing paper, open covers, wrong label rolls, permissions, and disconnections
 - Linux systemd service example for running the bot continuously
 - Bash helpers for direct Brother QL printing and dry-run previews
@@ -79,6 +80,12 @@ LOG_LEVEL=WARNING
 ADMIN_TELEGRAM_USER=123456
 TELEGRAM_BOT_TOKEN=your_bot_token_here
 ALLOWED_TELEGRAM_USERS=
+
+STATUS_STATE_FILE=
+STATUS_HEARTBEAT_SECONDS=60
+STATUS_FAILURE_THRESHOLD=2
+PUBLIC_IP_URL=https://ipv4.myip.wtf/json
+PUBLIC_IP_FALLBACK_URL=https://myip.wtf/json
 ```
 
 - `BROTHER_QL_MODEL`: Brother QL printer model.
@@ -88,6 +95,11 @@ ALLOWED_TELEGRAM_USERS=
 - `ADMIN_TELEGRAM_USER`: Numeric Telegram user ID with preview and `/test_audio` access. Leave it unset to disable admin mode.
 - `ALLOWED_TELEGRAM_USERS`: Optional comma-separated numeric Telegram user IDs. An empty value allows all users.
 - `LOG_LEVEL`: `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`.
+- `STATUS_STATE_FILE`: Where the online/offline state is persisted. Defaults to `state/bot_status.json`.
+- `STATUS_HEARTBEAT_SECONDS`: Heartbeat interval in seconds. One `WARNING` log line is written per heartbeat.
+- `STATUS_FAILURE_THRESHOLD`: Consecutive failed heartbeats required before the bot declares itself offline. `2` means an outage is detected after roughly two minutes.
+- `PUBLIC_IP_URL`: Public IP lookup endpoint, IPv4 preferred.
+- `PUBLIC_IP_FALLBACK_URL`: Endpoint used only when the IPv4 lookup fails.
 
 6. Start the bot:
 
@@ -114,6 +126,38 @@ If `ADMIN_TELEGRAM_USER` is configured, that user also receives **Preview Text**
 /test_audio
 /test_audio no_paper
 ```
+
+## Administrator Status Reports
+
+When `ADMIN_TELEGRAM_USER` is set, the bot reports its own availability to that user:
+
+- **🟢 Bot online** — sent on every successful start, including how long the bot was offline and why, plus the machine's private and public IP addresses.
+- **🔴 Bot going offline** — sent on a graceful stop (`systemctl stop`). It is skipped silently if the network is already down.
+- **Recovery report** — after a connection outage, the bot stays silent while Telegram is unreachable and sends a single message when it is reachable again, with the measured downtime and reason.
+- **🌐 IP address changed** — sent when the private or public address changes while the bot is running.
+
+Offline reasons are reported as `service was stopped`, `connection to Telegram failed`, or `unexpected shutdown (crash or kill)`.
+
+Administrators can query the current state at any time:
+
+```text
+/status
+```
+
+The reply contains the online/offline state, uptime or current downtime, the last offline reason, and both IP addresses.
+
+### Heartbeat and local logging
+
+A heartbeat calls the Telegram API every `STATUS_HEARTBEAT_SECONDS` (default 60) and writes **one `WARNING` line per attempt** to the journal, for example:
+
+```text
+Heartbeat OK (online, uptime 3 days, 4 hours, 12 minutes)
+Heartbeat FAILED (1/2): TimedOut - retrying in 60s
+```
+
+Because the line is emitted at `WARNING`, it is visible with the default `LOG_LEVEL=WARNING`. A missing line therefore means the process itself is not running, which makes the journal a liveness check independent of Telegram.
+
+The public IP is checked every two heartbeats (driven by minute parity) against `PUBLIC_IP_URL`, falling back to `PUBLIC_IP_FALLBACK_URL` only when the IPv4 lookup fails. The lookup service allows one request per minute per IP address, so the default cadence stays well inside that limit.
 
 ## Printer Permissions
 

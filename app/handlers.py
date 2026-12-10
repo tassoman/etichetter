@@ -17,6 +17,7 @@ from app.config import (
 from app.image_processor import prepare_label_bytes
 from app.printer import print_png_bytes, prepare_photo_preview, PrinterAlertError
 from app.alerts import send_printer_alert
+from app.status import build_status_text
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +65,14 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         reply_markup=ReplyKeyboardRemove(),
         parse_mode="Markdown",
     )
+
+
+async def cmd_status(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_admin(update.effective_user.id):
+        return
+
+    started_at = context.application.bot_data.get("status_started_at")
+    await update.message.reply_text(build_status_text(started_at))
 
 
 async def cmd_test_audio(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

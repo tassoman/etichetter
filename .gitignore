@@ -1,7 +1,8 @@
 .env
 preview/
+state/
 
-app/__pycache__/
+__pycache__
 pyvenv.cfg
 lib/
 lib64

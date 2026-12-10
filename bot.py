@@ -10,11 +10,13 @@ from telegram.ext import (
 from app.config import BOT_TOKEN, AUDIO_DIR, LOG_LEVEL
 from app.handlers import (
     cmd_start,
+    cmd_status,
     cmd_test_audio,
     handle_image,
     handle_unsupported_attachment,
     handle_callback,
 )
+from app.status import on_shutdown, on_startup
 
 LOG_LEVEL_CHOICES = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
@@ -49,10 +51,17 @@ def main() -> None:
     )
 
     AUDIO_DIR.mkdir(exist_ok=True)
-    app = Application.builder().token(BOT_TOKEN).build()
+    app = (
+        Application.builder()
+        .token(BOT_TOKEN)
+        .post_init(on_startup)
+        .post_stop(on_shutdown)
+        .build()
+    )
 
     # Commands
     app.add_handler(CommandHandler("start", cmd_start))
+    app.add_handler(CommandHandler("status", cmd_status))
     app.add_handler(CommandHandler("test_audio", cmd_test_audio))
 
     # Allowed Media: Photos, Image Files, and Static Stickers
@@ -70,7 +79,7 @@ def main() -> None:
     # Inline Mode / Print / Preview Buttons
     app.add_handler(CallbackQueryHandler(handle_callback))
 
-    app.run_polling()
+    app.run_polling(bootstrap_retries=-1)
 
 
 if __name__ == "__main__":

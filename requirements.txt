@@ -5,3 +5,4 @@ pyusb
 Wand
 python-telegram-bot
 python-dotenv
+httpx

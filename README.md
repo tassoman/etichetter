@@ -258,6 +258,51 @@ Contributions are welcome. Please:
 
 Reporting printer-specific bugs should include the printer model, label size, backend, relevant log output, and sanitized environment settings without secrets.
 
+## Running the Tests
+
+The project ships with a [pytest](https://pytest.org) unit-test suite that covers the
+application logic (image processing, printer error handling, network formatting,
+status tracking, and configuration parsing). It never contacts Telegram, the
+network, or a real printer, and it does not read your `.env` file.
+
+Install the test tools once:
+
+```bash
+bin/python -m pip install -r requirements-dev.txt
+```
+
+Then run the suite:
+
+```bash
+bin/python -m pytest
+```
+
+You will get a summary such as `160 passed`, followed by a coverage table showing
+which lines of `app/` and `bot.py` the tests executed. A failing test means a
+behaviour changed in a way a test did not expect - check the assertion message for
+what was expected versus what actually happened.
+
+Useful variations:
+
+```bash
+bin/python -m pytest -q --no-cov          # faster: skip the coverage report
+bin/python -m pytest tests/test_printer.py  # only one file
+bin/python -m pytest -k "ipv6"            # only tests whose name matches "ipv6"
+bin/python -m pytest -x                   # stop at the first failure
+```
+
+The tests that exercise the image pipeline need the native ImageMagick library.
+If it is missing they skip themselves, so the suite still runs on any machine.
+CI installs ImageMagick and sets `ETICHETTER_REQUIRE_MAGICK=1`, which turns those
+skips into failures: in CI a missing library means a broken pipeline, not a
+laptop without ImageMagick.
+
+### Continuous integration
+
+`.github/workflows/tests.yml` runs the suite on every push and every pull
+request, against Python 3.12 and 3.14. It installs ImageMagick and both
+requirements files, then runs `python -m pytest`.
+
 ## Licensing
 
 This project is licensed under the **GNU Affero General Public License v3.0**. See [LICENSE](LICENSE) for the full terms.
@@ -274,6 +319,9 @@ env-example.txt      Example environment configuration
 etichetter-bot.service
                      Example systemd service definition
 requirements.txt     Python dependencies
+requirements-dev.txt Development/test dependencies (pytest)
+tests/               Unit tests for the application logic
+.github/workflows/   GitHub Actions CI (runs the tests on push and pull request)
 ```
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/L3I72B94LT)

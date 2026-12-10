@@ -2,6 +2,11 @@
 preview/
 state/
 
+# Test artifacts
+.coverage
+.coverage.*
+.pytest_cache/
+
 __pycache__
 pyvenv.cfg
 lib/

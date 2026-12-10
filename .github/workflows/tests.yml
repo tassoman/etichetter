@@ -1,0 +1,88 @@
+name: Tests
+
+# Run on every push to any branch, and on every pull request targeting any
+# branch. That is the cheapest way to catch a regression early: the author of
+# the commit learns about a broken test before review.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+  # Allows running the workflow by hand from the Actions tab.
+  workflow_dispatch:
+
+# If you push twice in quick succession, cancel the older run: only the newest
+# commit matters. This keeps the queue short and saves CI minutes.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+# The workflow only needs to read the repository.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: pytest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      # Do not cancel the other Python versions when one fails: knowing that
+      # only 3.14 broke, or only 3.11, is useful information.
+      fail-fast: false
+      matrix:
+        # Floor (what README promises / Pillow requires) and the version the
+        # project actually runs in production.
+        python-version: ["3.12", "3.14"]
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install system libraries
+        # Wand is only a wrapper: the image code needs the native ImageMagick
+        # library, which the GitHub runner does not ship.
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            imagemagick libmagickwand-dev
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pip install -r requirements.txt
+
+      - name: Report ImageMagick version
+        # Printed once so a future failures can be tied to a library upgrade.
+        run: magick -version || convert -version
+
+      - name: Run the test suite
+        env:
+          # The tests set their own fake values; this keeps the intent explicit
+          # and mirrors what tests/conftest.py does.
+          TELEGRAM_BOT_TOKEN: test-token-not-a-real-token
+          # ImageMagick is installed above on purpose, so a missing library must
+          # fail the build instead of silently skipping the image tests.
+          ETICHETTER_REQUIRE_MAGICK: "1"
+        run: python -m pytest
+
+      - name: Upload coverage report
+        # Only one matrix entry needs to publish it.
+        if: matrix.python-version == '3.14'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: .coverage
+          if-no-files-found: ignore
+          retention-days: 7

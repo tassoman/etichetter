@@ -38,6 +38,7 @@ _DEFAULT_STATE: dict[str, str | None] = {
 
 _HEARTBEAT_TASK_KEY = "status_heartbeat_task"
 _STARTED_AT_KEY = "status_started_at"
+_SHUTTING_DOWN_KEY = "status_shutting_down"
 
 
 # --------------------------------------------------------------------------- #
@@ -157,15 +158,29 @@ def record_offline(
     reason: str,
     detail: str | None = None,
     since: datetime | None = None,
+    override_reason: bool = False,
 ) -> dict[str, str | None]:
-    """Mark the bot offline. Idempotent: keeps the earliest ``since`` and reason."""
+    """Mark the bot offline.
+
+    Idempotent by default: if the bot is already offline, the earliest ``since``
+    and the original reason are kept, so repeated heartbeat failures do not
+    reset the clock.
+
+    ``override_reason=True`` keeps the earliest ``since`` but replaces the
+    reason. This is used on a graceful stop: the bot may already have been
+    marked offline by a failed heartbeat, yet the operator-initiated stop is the
+    event that actually ended the run.
+    """
     state = load_state()
-    if state.get("status") == "offline" and state.get("since"):
+    already_offline = state.get("status") == "offline" and state.get("since")
+
+    if already_offline and not override_reason:
         return state
 
     now = _now()
     state["status"] = "offline"
-    state["since"] = _iso(since or now)
+    if not already_offline:
+        state["since"] = _iso(since or now)
     state["last_offline_at"] = _iso(now)
     state["last_offline_reason"] = reason
     state["last_offline_detail"] = detail
@@ -301,6 +316,12 @@ async def heartbeat_loop(app) -> None:
     while True:
         await asyncio.sleep(STATUS_HEARTBEAT_SECONDS)
 
+        # A graceful stop is in progress: do not interpret teardown errors as
+        # a connection outage.
+        if app.bot_data.get(_SHUTTING_DOWN_KEY):
+            logger.warning("Heartbeat stopped (shutdown in progress)")
+            return
+
         try:
             await app.bot.get_me()
         except RetryAfter as exc:
@@ -311,6 +332,9 @@ async def heartbeat_loop(app) -> None:
             touch_heartbeat()
             continue
         except Exception as exc:  # noqa: BLE001 - any failure counts
+            if app.bot_data.get(_SHUTTING_DOWN_KEY):
+                logger.warning("Heartbeat stopped (shutdown in progress)")
+                return
             failures += 1
             if first_failure_at is None:
                 first_failure_at = _now()
@@ -410,6 +434,9 @@ async def on_startup(app) -> None:
 
 async def on_shutdown(app) -> None:
     """``post_stop``: stop the heartbeat, record the offline event, notify admin."""
+    # Signal the heartbeat first so teardown errors are not mistaken for an outage.
+    app.bot_data[_SHUTTING_DOWN_KEY] = True
+
     task = app.bot_data.pop(_HEARTBEAT_TASK_KEY, None)
     if task is not None:
         task.cancel()
@@ -418,7 +445,9 @@ async def on_shutdown(app) -> None:
         except asyncio.CancelledError:
             pass
 
-    state = record_offline("service_stopped")
+    # The operator stopped the service: this reason wins over any outage that a
+    # failed heartbeat may have recorded just before shutdown.
+    state = record_offline("service_stopped", override_reason=True)
     logger.warning("Bot going offline (service stopped)")
 
     await _notify(

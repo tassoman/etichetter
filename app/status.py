@@ -220,15 +220,39 @@ def _online_message(
     private_ip: str,
     public_ipv4: str | None,
     public_ipv6: str | None,
+    include_network: bool = True,
 ) -> str:
     lines = ["🟢 Bot online"]
     if downtime is not None:
         lines.append("")
         lines.append(f"⏱️ Was offline for {format_duration(downtime)}")
         lines.append(f"📋 Reason: {describe_reason(reason_code, reason_detail)}")
-    lines.append("")
-    lines.append(format_ips(private_ip, public_ipv4, public_ipv6))
+    if include_network:
+        lines.append("")
+        lines.append(format_ips(private_ip, public_ipv4, public_ipv6))
     return "\n".join(lines)
+
+
+def _ips_changed(
+    old_private: str | None,
+    old_ipv4: str | None,
+    old_ipv6: str | None,
+    private_ip: str,
+    public_ipv4: str | None,
+    public_ipv6: str | None,
+) -> bool:
+    """True when an address differs from the previously stored one.
+
+    IPv4 is primary; IPv6 is only compared when IPv4 is unavailable. A failed
+    lookup never counts as a change.
+    """
+    if old_private and private_ip != "unknown" and private_ip != old_private:
+        return True
+    if public_ipv4 is not None:
+        return old_ipv4 != public_ipv4
+    if public_ipv6 is not None:
+        return old_ipv6 != public_ipv6
+    return False
 
 
 def build_status_text(started_at: datetime | None = None) -> str:
@@ -384,18 +408,30 @@ async def heartbeat_loop(app) -> None:
         if outage_recorded and first_failure_at is not None:
             downtime = _now() - first_failure_at
             logger.warning("Back online after %s", format_duration(downtime))
+            private_ip, public_ipv4, public_ipv6 = await collect_ips()
+            ips_changed = _ips_changed(
+                state.get("private_ip"),
+                state.get("public_ipv4"),
+                state.get("public_ipv6"),
+                private_ip,
+                public_ipv4,
+                public_ipv6,
+            )
             await _notify(
                 app,
                 _online_message(
                     downtime,
                     "connection_lost",
                     None,
-                    state.get("private_ip") or "unknown",
-                    state.get("public_ipv4"),
-                    state.get("public_ipv6"),
+                    private_ip,
+                    public_ipv4,
+                    public_ipv6,
+                    include_network=ips_changed,
                 ),
             )
-            record_online()
+            record_online(
+                private_ip=private_ip, public_ipv4=public_ipv4, public_ipv6=public_ipv6
+            )
             outage_recorded = False
         else:
             started_at = app.bot_data.get(_STARTED_AT_KEY)
@@ -437,17 +473,32 @@ async def on_startup(app) -> None:
         reason_code = "unexpected"
 
     private_ip, public_ipv4, public_ipv6 = await collect_ips()
+    ips_changed = _ips_changed(
+        state.get("private_ip"),
+        state.get("public_ipv4"),
+        state.get("public_ipv6"),
+        private_ip,
+        public_ipv4,
+        public_ipv6,
+    )
     record_online(private_ip=private_ip, public_ipv4=public_ipv4, public_ipv6=public_ipv6)
 
     logger.warning(
-        "Bot online (previous status: %s, downtime: %s)",
+        "Bot online (previous status: %s, downtime: %s, IPs changed: %s)",
         previous_status,
         format_duration(downtime) if downtime else "none",
+        ips_changed,
     )
     await _notify(
         app,
         _online_message(
-            downtime, reason_code, reason_detail, private_ip, public_ipv4, public_ipv6
+            downtime,
+            reason_code,
+            reason_detail,
+            private_ip,
+            public_ipv4,
+            public_ipv6,
+            include_network=ips_changed,
         ),
     )
 

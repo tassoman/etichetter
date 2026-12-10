@@ -10,3 +10,15 @@ ADMIN_TELEGRAM_USER=123456
 TELEGRAM_BOT_TOKEN=your_bot_token_here
 # Optional: restrict printing to your Telegram numeric user ID(s)
 ALLOWED_TELEGRAM_USERS=
+
+# Bot status reporting (admin notifications)
+# Where the online/offline state is persisted. Default: state/bot_status.json
+STATUS_STATE_FILE=
+# Heartbeat interval in seconds. One WARNING log line is written per heartbeat.
+STATUS_HEARTBEAT_SECONDS=60
+# Consecutive failed heartbeats required before the bot declares itself offline.
+# 2 means an outage is detected after roughly 2 minutes.
+STATUS_FAILURE_THRESHOLD=2
+# Public IP lookup (IPv4 preferred, IPv6 used only as fallback)
+PUBLIC_IP_URL=https://ipv4.myip.wtf/json
+PUBLIC_IP_FALLBACK_URL=https://myip.wtf/json

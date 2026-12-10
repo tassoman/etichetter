@@ -21,3 +21,12 @@ BACKEND = os.getenv("BROTHER_QL_BACKEND", "linux_kernel")
 PRINTER = os.getenv("BROTHER_QL_PRINTER", "file:///dev/usb/lp0")
 LABEL_SIZE = os.getenv("BROTHER_QL_LABEL", "62")
 TARGET_WIDTH = int(os.getenv("BROTHER_QL_WIDTH", "696"))
+
+# Bot status reporting
+STATUS_STATE_FILE = Path(
+    os.getenv("STATUS_STATE_FILE") or str(BASE_DIR / "state" / "bot_status.json")
+)
+STATUS_HEARTBEAT_SECONDS = int(os.getenv("STATUS_HEARTBEAT_SECONDS") or "60")
+STATUS_FAILURE_THRESHOLD = int(os.getenv("STATUS_FAILURE_THRESHOLD") or "2")
+PUBLIC_IP_URL = os.getenv("PUBLIC_IP_URL") or "https://ipv4.myip.wtf/json"
+PUBLIC_IP_FALLBACK_URL = os.getenv("PUBLIC_IP_FALLBACK_URL") or "https://myip.wtf/json"

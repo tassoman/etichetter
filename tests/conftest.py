@@ -52,6 +52,39 @@ def audio_dir(tmp_path, monkeypatch):
 
 
 @pytest.fixture
+def stats_db(tmp_path, monkeypatch):
+    """Point the statistics database at a throwaway file.
+
+    ``app.stats`` reads ``STATS_DB_FILE`` at import time, so the module global
+    is what has to be patched (not ``app.config``).
+    """
+    import app.stats as stats
+
+    path = tmp_path / "state" / "stats.sqlite3"
+    monkeypatch.setattr(stats, "STATS_DB_FILE", path)
+    return path
+
+
+@pytest.fixture
+def stats_tz(monkeypatch):
+    """Pin the statistics timezone so day boundaries are predictable.
+
+    Usage::
+
+        def test_something(stats_tz):
+            stats_tz("Europe/Rome")
+    """
+
+    def _pin(name: str) -> str:
+        import app.stats as stats
+
+        monkeypatch.setattr(stats, "STATS_TIMEZONE", name)
+        return name
+
+    return _pin
+
+
+@pytest.fixture
 def admin_id(monkeypatch):
     """Make a known user the admin and return their id."""
     import app.status as status

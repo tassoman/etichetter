@@ -18,6 +18,16 @@ from app.image_processor import prepare_label_bytes
 from app.printer import print_png_bytes, prepare_photo_preview, PrinterAlertError
 from app.alerts import send_printer_alert
 from app.status import build_status_text
+from app.stats import (
+    build_newroll_text,
+    build_overall_text,
+    build_roll_text,
+    build_today_text,
+    is_too_tall,
+    label_height_mm,
+    record_print,
+    too_tall_message,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +38,24 @@ def is_authorized(user_id: int) -> bool:
 
 def is_admin(user_id: int) -> bool:
     return ADMIN_USER_ID is not None and user_id == ADMIN_USER_ID
+
+
+def _record_print_safely(user, height_mm: float, mode: str) -> None:
+    """Log a successful print without ever breaking the print flow.
+
+    Statistics are a side feature: a database problem must not turn a printed
+    sticker into an error message for the user.
+    """
+    try:
+        record_print(
+            user_id=user.id,
+            display_name=user.full_name or None,
+            username=user.username or None,
+            height_mm=height_mm,
+            mode=mode,
+        )
+    except Exception:  # noqa: BLE001 - statistics are best effort
+        logger.exception("Failed to record print statistics")
 
 
 def build_action_keyboard(user_id: int) -> InlineKeyboardMarkup:
@@ -73,6 +101,34 @@ async def cmd_status(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
     started_at = context.application.bot_data.get("status_started_at")
     await update.message.reply_text(build_status_text(started_at))
+
+
+async def cmd_today(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_admin(update.effective_user.id):
+        return
+
+    await update.message.reply_text(build_today_text())
+
+
+async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_admin(update.effective_user.id):
+        return
+
+    await update.message.reply_text(build_overall_text())
+
+
+async def cmd_roll(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_admin(update.effective_user.id):
+        return
+
+    await update.message.reply_text(build_roll_text())
+
+
+async def cmd_newroll(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_admin(update.effective_user.id):
+        return
+
+    await update.message.reply_text(build_newroll_text())
 
 
 async def cmd_test_audio(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -194,11 +250,14 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
         try:
             processed_png = prepare_label_bytes(raw_bytes, mode)
+            height_mm = label_height_mm(processed_png)
+            if is_too_tall(height_mm):
+                await query.edit_message_text(too_tall_message(height_mm))
+                return
             print_png_bytes(processed_png, dither=mode == "photo")
             context.user_data.pop("pending_image", None)
-            await query.edit_message_text(
-                f"✅ Printed ({label_name})!\n\n📎 Attach another image or sticker to print again."
-            )
+            _record_print_safely(query.from_user, height_mm, mode)
+            await query.edit_message_text("✅ Your label was printed, enjoy it!")
         except PrinterAlertError as alert_err:
             await query.edit_message_text("❌ Print aborted (see alert below).")
             await send_printer_alert(query.message.chat_id, context, alert_err)

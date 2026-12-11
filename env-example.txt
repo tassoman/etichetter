@@ -1,24 +1,108 @@
-BROTHER_QL_BACKEND=linux_kernel
-BROTHER_QL_PRINTER=file:///dev/usb/lp0
-BROTHER_QL_MODEL=QL-650TD
-BROTHER_QL_LABEL=62
-BROTHER_QL_WIDTH=696
+# =============================================================================
+# Etichetter configuration
+#
+# Copy this file to `.env` and fill in the values you need:
+#
+#     cp env-example.txt .env
+#
+# Every setting below is optional except TELEGRAM_BOT_TOKEN. A commented
+# "Default:" line documents what the bot uses when the variable is unset or
+# left empty.
+# =============================================================================
 
-LOG_LEVEL=WARNING
 
-ADMIN_TELEGRAM_USER=123456
+# -----------------------------------------------------------------------------
+# Telegram bot
+# -----------------------------------------------------------------------------
+
+# Bot token from @BotFather. REQUIRED: the bot refuses to start without it.
 TELEGRAM_BOT_TOKEN=your_bot_token_here
-# Optional: restrict printing to your Telegram numeric user ID(s)
+
+# Numeric Telegram user ID of the administrator. Enables the admin-only
+# previews, /test_audio, /status, /today, /stats, /roll and /newroll.
+# Default: unset (admin mode disabled).
+ADMIN_TELEGRAM_USER=123456
+
+# Comma-separated numeric Telegram user IDs allowed to print. An empty value
+# allows everyone. Example: 11111111,22222222
+# Default: empty (no restriction).
 ALLOWED_TELEGRAM_USERS=
 
+
+# -----------------------------------------------------------------------------
+# Printer
+# -----------------------------------------------------------------------------
+
+# Brother QL printer model, as understood by brother-ql.
+# Default: QL-550
+BROTHER_QL_MODEL=QL-650TD
+
+# Backend used to reach the printer. `linux_kernel` writes to a device file;
+# `pyusb` talks to the USB device directly.
+# Default: linux_kernel
+BROTHER_QL_BACKEND=linux_kernel
+
+# Printer target for the chosen backend. With `linux_kernel` this is the device
+# file URI; with `pyusb` it is the USB identifier, e.g. usb://0x04f9:0x2042.
+# Default: file:///dev/usb/lp0
+BROTHER_QL_PRINTER=file:///dev/usb/lp0
+
+# Label roll width in millimetres. Must match the roll actually installed.
+# Default: 62
+BROTHER_QL_LABEL=62
+
+# Raster width in pixels used while preparing images. 696 px corresponds to the
+# 62 mm roll at 300 dpi.
+# Default: 696
+BROTHER_QL_WIDTH=696
+
+
+# -----------------------------------------------------------------------------
+# Logging
+# -----------------------------------------------------------------------------
+
+# Log verbosity: DEBUG, INFO, WARNING, ERROR or CRITICAL. Can be overridden for
+# a single run with `bot.py --log-level ERROR`.
+# Default: INFO
+LOG_LEVEL=WARNING
+
+
+# -----------------------------------------------------------------------------
+# Print statistics (admin-only /today, /stats, /roll, /newroll)
+# -----------------------------------------------------------------------------
+
+# SQLite database holding the print log. The parent folder is created on demand.
+# Default: state/stats.sqlite3
+STATS_DB_FILE=
+
+# Timezone that defines where "today" starts for /today, e.g. Europe/Rome.
+# Leave empty to use the server's local timezone.
+# Default: empty (server local time)
+STATS_TIMEZONE=
+
+
+# -----------------------------------------------------------------------------
 # Bot status reporting (admin notifications)
-# Where the online/offline state is persisted. Default: state/bot_status.json
+# -----------------------------------------------------------------------------
+
+# JSON file where the online/offline state is persisted across restarts.
+# Default: state/bot_status.json
 STATUS_STATE_FILE=
-# Heartbeat interval in seconds. One WARNING log line is written per heartbeat.
+
+# Heartbeat interval in seconds. One WARNING log line is written per heartbeat,
+# so a missing line in the journal means the process is not running.
+# Default: 60
 STATUS_HEARTBEAT_SECONDS=60
+
 # Consecutive failed heartbeats required before the bot declares itself offline.
-# 2 means an outage is detected after roughly 2 minutes.
+# 2 means an outage is detected after roughly two minutes.
+# Default: 2
 STATUS_FAILURE_THRESHOLD=2
-# Public IP lookup (IPv4 preferred, IPv6 used only as fallback)
+
+# Public IP lookup endpoint, IPv4 preferred.
+# Default: https://ipv4.myip.wtf/json
 PUBLIC_IP_URL=https://ipv4.myip.wtf/json
+
+# Endpoint used only when the IPv4 lookup fails.
+# Default: https://myip.wtf/json
 PUBLIC_IP_FALLBACK_URL=https://myip.wtf/json

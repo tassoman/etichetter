@@ -12,6 +12,10 @@ from app.handlers import (
     cmd_start,
     cmd_status,
     cmd_test_audio,
+    cmd_today,
+    cmd_stats,
+    cmd_roll,
+    cmd_newroll,
     handle_image,
     handle_unsupported_attachment,
     handle_callback,
@@ -63,6 +67,10 @@ def main() -> None:
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler("status", cmd_status))
     app.add_handler(CommandHandler("test_audio", cmd_test_audio))
+    app.add_handler(CommandHandler("today", cmd_today))
+    app.add_handler(CommandHandler("stats", cmd_stats))
+    app.add_handler(CommandHandler("roll", cmd_roll))
+    app.add_handler(CommandHandler("newroll", cmd_newroll))
 
     # Allowed Media: Photos, Image Files, and Static Stickers
     allowed_media = filters.PHOTO | filters.Document.IMAGE | filters.Sticker.STATIC

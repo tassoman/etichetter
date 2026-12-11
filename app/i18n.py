@@ -46,9 +46,13 @@ logger = logging.getLogger(__name__)
 #: but ``GNUTranslations`` accepts any path, so a flat layout is used instead.
 LOCALES_DIR = BASE_DIR / "locales"
 
-#: Languages with a catalog in ``locales/``. English needs no catalog because
-#: it is the source language.
+#: Languages a user may select. English is the source language, so it is
+#: supported but has no catalog of its own.
 SUPPORTED_LANGUAGES = ("en", "it")
+
+#: Languages that actually ship a ``.po``/``.mo`` catalog. English is absent on
+#: purpose: its msgids *are* the English text.
+CATALOG_LANGUAGES = tuple(lang for lang in SUPPORTED_LANGUAGES if lang != "en")
 
 #: Used when a language is unknown or unsupported.
 FALLBACK_LANGUAGE = "en"
@@ -153,8 +157,8 @@ def ensure_compiled(language: str) -> bool:
 
 
 def compile_catalogs() -> None:
-    """Compile every supported catalog. Called once at startup."""
-    for language in SUPPORTED_LANGUAGES:
+    """Compile every shipped catalog. Called once at startup."""
+    for language in CATALOG_LANGUAGES:
         ensure_compiled(language)
 
 
@@ -164,9 +168,15 @@ def _catalog(language: str):
 
     ``GNUTranslations`` reads a ``.mo`` file from any path, so the flat
     ``locales/<lang>.mo`` layout works without ``localedir``/``languages``
-    lookup. A missing or corrupt catalog yields a no-op translator, which
-    returns the English msgid unchanged.
+    lookup.
+
+    English has no catalog: its msgids are already the English text, so a
+    no-op translator is returned without touching the filesystem. Any other
+    language without a usable ``.mo`` also degrades to English.
     """
+    if language not in CATALOG_LANGUAGES:
+        return gettext.NullTranslations()
+
     ensure_compiled(language)
     try:
         with open(_mo_path(language), "rb") as handle:

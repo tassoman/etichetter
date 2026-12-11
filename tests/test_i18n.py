@@ -117,6 +117,21 @@ def test_english_is_the_identity():
     assert _("Unauthorized user.") == "Unauthorized user."
 
 
+def test_english_never_looks_for_a_catalog(caplog):
+    """English has no ``.mo``; asking for it must not warn or touch the disk."""
+    with caplog.at_level("WARNING"):
+        assert _("Unauthorized user.") == "Unauthorized user."
+
+    assert "No usable catalog" not in caplog.text
+
+
+def test_english_is_not_a_catalog_language():
+    """``en`` is selectable but ships no catalog; ``it`` does."""
+    assert "en" in i18n.SUPPORTED_LANGUAGES
+    assert "en" not in i18n.CATALOG_LANGUAGES
+    assert "it" in i18n.CATALOG_LANGUAGES
+
+
 def test_italian_translation_is_used():
     token = set_language("it")
     try:

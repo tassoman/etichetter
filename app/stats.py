@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 from PIL import Image as PILImage
 
 from app.config import LABEL_SIZE, STATS_DB_FILE, STATS_TIMEZONE, TARGET_WIDTH
+from app.i18n import _, format_decimal_local, format_percent_local, ngettext
 
 logger = logging.getLogger(__name__)
 
@@ -211,11 +212,14 @@ def is_too_tall(height_mm: float) -> bool:
 
 def too_tall_message(height_mm: float) -> str:
     """Explain why a label was refused, with the numbers involved."""
-    return (
-        f"🚫 Label too tall: {height_mm:.0f} mm is "
-        f"{label_ratio(height_mm):.1f}× the {LABEL_WIDTH_MM:.0f} mm width. "
-        f"The maximum is {MAX_RATIO:g}× "
-        f"({LABEL_WIDTH_MM * MAX_RATIO:.0f} mm)."
+    return _(
+        "🚫 Label too tall: %(height)s mm is %(ratio)s× the %(width)s mm width. "
+        "The maximum is %(max)s× (%(limit)s mm).",
+        height=format_decimal_local(height_mm, "#,##0"),
+        ratio=format_decimal_local(label_ratio(height_mm), "#,##0.0"),
+        width=format_decimal_local(LABEL_WIDTH_MM, "#,##0"),
+        max=format_decimal_local(MAX_RATIO, "#,##0.0"),
+        limit=format_decimal_local(LABEL_WIDTH_MM * MAX_RATIO, "#,##0"),
     )
 
 
@@ -433,31 +437,43 @@ def average_closed_rolls() -> tuple[float, float, float] | None:
 # Formatting
 # --------------------------------------------------------------------------- #
 def format_paper(mm: float) -> str:
-    """Centimetres below one metre, metres above it."""
+    """Centimetres below one metre, metres above it.
+
+    Units are metric and never converted: only the number follows the locale's
+    decimal separator (``6.2 cm`` in English, ``6,2 cm`` in Italian).
+    """
     if mm >= 1000:
-        return f"{mm / 1000:.2f} m"
-    return f"{mm / 10:.1f} cm"
+        return _("%(value)s m", value=format_decimal_local(mm / 1000, "#,##0.00"))
+    return _("%(value)s cm", value=format_decimal_local(mm / 10, "#,##0.0"))
 
 
 def format_points(points: float) -> str:
-    return f"{points:.1f} pts"
+    return _(
+        "%(points)s pts", points=format_decimal_local(points, "#,##0.0")
+    )
 
 
 def _format_count(value: float) -> str:
     rounded = round(value, 1)
     if rounded == int(rounded):
-        return str(int(rounded))
-    return f"{rounded:.1f}"
+        return format_decimal_local(int(rounded), "#,##0")
+    return format_decimal_local(rounded, "#,##0.0")
 
 
 def format_type_breakdown(text_count: int, photo_count: int) -> str:
     """``text 33% (3) / photos 67% (6)``."""
     total = text_count + photo_count
     if total == 0:
-        return "text 0% (0) / photos 0% (0)"
+        return _("text 0% (0) / photos 0% (0)")
     text_pct = round(text_count * 100 / total)
     photo_pct = 100 - text_pct
-    return f"text {text_pct}% ({text_count}) / photos {photo_pct}% ({photo_count})"
+    return _(
+        "text %(text_pct)s (%(text_n)s) / photos %(photo_pct)s (%(photo_n)s)",
+        text_pct=format_percent_local(text_pct),
+        text_n=format_decimal_local(text_count, "#,##0"),
+        photo_pct=format_percent_local(photo_pct),
+        photo_n=format_decimal_local(photo_count, "#,##0"),
+    )
 
 
 def format_podium(rows: list[dict]) -> str:
@@ -470,11 +486,15 @@ def format_podium(rows: list[dict]) -> str:
 
 def format_totals(prints: float, total_mm: float, participants: float) -> str:
     """``2.43 m of paper in 53 stickers for 12 participants``."""
-    sticker_word = "sticker" if round(prints, 1) == 1 else "stickers"
-    people_word = "participant" if round(participants, 1) == 1 else "participants"
-    return (
-        f"{format_paper(total_mm)} of paper in {_format_count(prints)} "
-        f"{sticker_word} for {_format_count(participants)} {people_word}"
+    sticker_word = ngettext("sticker", "stickers", round(prints, 1))
+    people_word = ngettext("participant", "participants", round(participants, 1))
+    return _(
+        "%(paper)s of paper in %(prints)s %(stickers)s for %(participants)s %(people)s",
+        paper=format_paper(total_mm),
+        prints=_format_count(prints),
+        stickers=sticker_word,
+        participants=_format_count(participants),
+        people=people_word,
     )
 
 
@@ -483,18 +503,38 @@ def format_paper_delta(current_mm: float, reference_mm: float) -> str:
     sign = "+" if delta >= 0 else "−"
     magnitude = abs(delta)
     if magnitude >= 1000:
-        return f"{sign}{magnitude / 1000:.2f} m"
-    return f"{sign}{magnitude / 10:.1f} cm"
+        return _(
+            "%(sign)s%(value)s m",
+            sign=sign,
+            value=format_decimal_local(magnitude / 1000, "#,##0.00"),
+        )
+    return _(
+        "%(sign)s%(value)s cm",
+        sign=sign,
+        value=format_decimal_local(magnitude / 10, "#,##0.0"),
+    )
 
 
-def format_count_delta(
-    current: float, reference: float, singular: str, plural: str
-) -> str:
+def format_count_delta(current: float, reference: float, kind: str) -> str:
+    """Signed change in a count, e.g. ``+2 stickers``.
+
+    ``kind`` is ``"sticker"`` or ``"participant"``. The words are looked up
+    here with literal msgids so a translated string is never used as a
+    template chosen at run time.
+    """
     delta = current - reference
     sign = "+" if delta >= 0 else "−"
     magnitude = round(abs(delta), 1)
-    word = singular if magnitude == 1 else plural
-    return f"{sign}{_format_count(magnitude)} {word}"
+    if kind == "sticker":
+        word = ngettext("sticker", "stickers", magnitude)
+    else:
+        word = ngettext("participant", "participants", magnitude)
+    return _(
+        "%(sign)s%(count)s %(word)s",
+        sign=sign,
+        count=_format_count(magnitude),
+        word=word,
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -504,7 +544,7 @@ def build_today_text() -> str:
     start, end = day_bounds()
     prints, total_mm, participants = fetch_totals(start, end)
     if prints == 0:
-        return "No prints today yet."
+        return _("No prints today yet.")
 
     rows = fetch_leaderboard(start, end)
     text_count, photo_count = fetch_type_counts(start, end)
@@ -512,7 +552,7 @@ def build_today_text() -> str:
         [
             format_podium(rows),
             "",
-            f"Today totals: {format_totals(prints, total_mm, participants)}",
+            _("Today totals: %(totals)s", totals=format_totals(prints, total_mm, participants)),
             format_type_breakdown(text_count, photo_count),
         ]
     )
@@ -521,17 +561,17 @@ def build_today_text() -> str:
 def build_overall_text() -> str:
     prints, total_mm, participants = fetch_totals(_ALL_START, _ALL_END)
     if prints == 0:
-        return "No prints yet."
+        return _("No prints yet.")
 
     rows = fetch_leaderboard(_ALL_START, _ALL_END)
     text_count, photo_count = fetch_type_counts(_ALL_START, _ALL_END)
     return "\n".join(
         [
-            "📊 All-time stats",
+            _("📊 All-time stats"),
             "",
             format_podium(rows),
             "",
-            f"All-time totals: {format_totals(prints, total_mm, participants)}",
+            _("All-time totals: %(totals)s", totals=format_totals(prints, total_mm, participants)),
             format_type_breakdown(text_count, photo_count),
         ]
     )
@@ -543,9 +583,9 @@ def build_roll_text() -> str:
     text_count, photo_count = fetch_roll_type_counts(roll_id)
 
     lines = [
-        f"🧻 Roll #{roll_id}",
+        _("🧻 Roll #%(id)s", id=roll_id),
         "",
-        f"This roll: {format_totals(prints, total_mm, participants)}",
+        _("This roll: %(totals)s", totals=format_totals(prints, total_mm, participants)),
         format_type_breakdown(text_count, photo_count),
     ]
 
@@ -554,17 +594,20 @@ def build_roll_text() -> str:
         prev_prints, prev_mm, prev_participants = fetch_roll_totals(previous_id)
         lines += [
             "",
-            f"Previous roll (#{previous_id}): "
-            f"{format_totals(prev_prints, prev_mm, prev_participants)}",
-            "vs previous: "
-            + ", ".join(
-                [
-                    format_count_delta(prints, prev_prints, "sticker", "stickers"),
-                    format_paper_delta(total_mm, prev_mm),
-                    format_count_delta(
-                        participants, prev_participants, "participant", "participants"
-                    ),
-                ]
+            _(
+                "Previous roll (#%(id)s): %(totals)s",
+                id=previous_id,
+                totals=format_totals(prev_prints, prev_mm, prev_participants),
+            ),
+            _(
+                "vs previous: %(deltas)s",
+                deltas=", ".join(
+                    [
+                        format_count_delta(prints, prev_prints, "sticker"),
+                        format_paper_delta(total_mm, prev_mm),
+                        format_count_delta(participants, prev_participants, "participant"),
+                    ]
+                ),
             ),
         ]
 
@@ -573,16 +616,16 @@ def build_roll_text() -> str:
         avg_prints, avg_mm, avg_participants = averages
         lines += [
             "",
-            f"Average roll: {format_totals(avg_prints, avg_mm, avg_participants)}",
-            "vs average: "
-            + ", ".join(
-                [
-                    format_count_delta(prints, avg_prints, "sticker", "stickers"),
-                    format_paper_delta(total_mm, avg_mm),
-                    format_count_delta(
-                        participants, avg_participants, "participant", "participants"
-                    ),
-                ]
+            _("Average roll: %(totals)s", totals=format_totals(avg_prints, avg_mm, avg_participants)),
+            _(
+                "vs average: %(deltas)s",
+                deltas=", ".join(
+                    [
+                        format_count_delta(prints, avg_prints, "sticker"),
+                        format_paper_delta(total_mm, avg_mm),
+                        format_count_delta(participants, avg_participants, "participant"),
+                    ]
+                ),
             ),
         ]
 
@@ -592,11 +635,13 @@ def build_roll_text() -> str:
 def build_newroll_text() -> str:
     result = start_new_roll()
     if result is None:
-        return "⚠️ This roll has no prints yet. Nothing to close."
+        return _("⚠️ This roll has no prints yet. Nothing to close.")
 
     closed_id, new_id = result
     prints, total_mm, participants = fetch_roll_totals(closed_id)
-    return (
-        f"🔄 New roll started (Roll #{new_id}).\n\n"
-        f"Roll #{closed_id} closed: {format_totals(prints, total_mm, participants)}"
+    return _(
+        "🔄 New roll started (Roll #%(new)s).\n\nRoll #%(closed)s closed: %(totals)s",
+        new=new_id,
+        closed=closed_id,
+        totals=format_totals(prints, total_mm, participants),
     )

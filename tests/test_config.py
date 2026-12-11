@@ -32,6 +32,7 @@ def load_config(monkeypatch, **env):
     for name in (
         "TELEGRAM_BOT_TOKEN",
         "LOG_LEVEL",
+        "BOT_LANGUAGE",
         "ADMIN_TELEGRAM_USER",
         "ALLOWED_TELEGRAM_USERS",
         "BROTHER_QL_MODEL",
@@ -73,6 +74,7 @@ def test_defaults_when_only_token_is_set(monkeypatch):
 
     assert cfg.BOT_TOKEN == "abc"
     assert cfg.LOG_LEVEL == "INFO"
+    assert cfg.BOT_LANGUAGE == "en"
     assert cfg.ADMIN_USER_ID is None
     assert cfg.ALLOWED_USERS == set()
     assert cfg.MODEL == "QL-550"
@@ -101,6 +103,13 @@ def test_default_stats_db_lives_in_repo(monkeypatch):
 
     assert cfg.STATS_DB_FILE.name == "stats.sqlite3"
     assert cfg.STATS_DB_FILE.parent.name == "state"
+
+
+def test_bot_language_can_be_set(monkeypatch):
+    """BOT_LANGUAGE is passed through verbatim; validation happens in i18n."""
+    cfg = load_config(monkeypatch, TELEGRAM_BOT_TOKEN="abc", BOT_LANGUAGE="it")
+
+    assert cfg.BOT_LANGUAGE == "it"
 
 
 def test_stats_db_can_be_overridden(monkeypatch):

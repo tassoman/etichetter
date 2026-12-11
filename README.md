@@ -20,6 +20,7 @@ The project also detects common printer problems, reports them in Telegram, and 
   - **Photo / Image:** Gamma-adjusted grayscale output with monochrome dithering
 - Brother QL device validation and Telegram alerts for missing paper, open covers, wrong label rolls, permissions, and disconnections
 - Bash helpers for direct Brother QL printing and dry-run previews
+- English and Italian interface, following each user's Telegram language
 
 **For administrators**
 
@@ -95,6 +96,9 @@ BROTHER_QL_WIDTH=696
 # Logging
 LOG_LEVEL=WARNING
 
+# Language
+BOT_LANGUAGE=en
+
 # Print statistics
 STATS_DB_FILE=
 STATS_TIMEZONE=Europe/Rome
@@ -116,6 +120,7 @@ PUBLIC_IP_FALLBACK_URL=https://myip.wtf/json
 - `BROTHER_QL_LABEL`: Tape/label size in millimetres, such as `62`.
 - `BROTHER_QL_WIDTH`: Raster width in pixels used while preparing images.
 - `LOG_LEVEL`: `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`.
+- `BOT_LANGUAGE`: Default language for messages with no user context (admin alerts, heartbeat, startup and shutdown). Supported: `en`, `it`. Messages sent to a user follow that user's Telegram interface language instead.
 - `STATS_DB_FILE`: SQLite database for print statistics. Defaults to `state/stats.sqlite3`.
 - `STATS_TIMEZONE`: Timezone that defines where "today" starts for `/today`, such as `Europe/Rome`. Empty means the server's local timezone.
 - `STATUS_STATE_FILE`: Where the online/offline state is persisted. Defaults to `state/bot_status.json`.
@@ -230,6 +235,16 @@ Four administrator-only commands report on the data: `/today` `/stats` `/roll` `
 - **`/newroll`** — closes the current roll and starts a new one, replying with a summary of the roll just closed. It refuses when the current roll has no prints, so roll numbers never have gaps. Starting a new roll does not affect `/today`, which stays calendar-based.
 
 Participants are identified by their Telegram user id, because names change. The most recent name is stored for display only, falling back to `@username` and then to the numeric id.
+
+## Languages
+
+The bot speaks English and Italian. English is the source language: every message is written in English in the code, and Italian comes from a translation catalog.
+
+Each user sees the bot in their own Telegram interface language. If that language is not available yet, the bot replies in `BOT_LANGUAGE` (English by default). Messages that have no user behind them — admin alerts, heartbeat reports, startup and shutdown notices — always use `BOT_LANGUAGE`.
+
+Numbers, dates and times follow the same language. Italian users see `6,2 cm` and `13,0 p.ti` with a 24-hour clock, English users see `6.2 cm` and `13.0 pts` with a 12-hour clock. Units are always metric: the bot never converts to inches or ounces.
+
+Adding a language is a translation-only task; see [CONTRIBUTING.md](CONTRIBUTING.md#translations).
 
 ## Direct printing utilities
 

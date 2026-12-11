@@ -22,7 +22,9 @@ backend, relevant log output, and sanitized environment settings without secrets
 
 ```text
 app/                 Telegram handlers, configuration, image processing, and printer logic
+app/i18n.py          Translation helpers and locale-aware number/date formatting
 audio/               Optional voice/alert audio files
+locales/             Translation catalogs (it.po sources; it.mo compiled at startup)
 shell/               Direct Brother QL and ImageMagick utilities
 bot.py               Telegram application entry point
 print.py             Reusable Python image preparation helper
@@ -85,13 +87,72 @@ laptop without ImageMagick.
 | `tests/test_status_*.py` | Online/offline state, heartbeat, IP change detection |
 | `tests/test_stats.py` | Print statistics: scoring, queries, roll lifecycle, message builders |
 | `tests/test_stats_commands.py` | Admin command gating and print recording |
+| `tests/test_i18n.py` | Language selection, Italian rendering, locale numbers/dates, catalog integrity, translation safety |
 | `tests/test_config.py` | Environment parsing and defaults |
 | `tests/test_version.py` | CI Python-version resolver |
 
 `tests/conftest.py` sets fake credentials before any application module is
 imported, so the suite never depends on your real `.env`. It also provides the
 `stats_db` and `stats_tz` fixtures, which point the statistics database at a
-throwaway file and pin the timezone.
+throwaway file and pin the timezone. An autouse fixture pins the language to
+English, so a test that switches to Italian cannot leak into the next one.
+
+## Translations
+
+English is the source language. Every user-facing string is written in English
+inside `_()` or `ngettext()` in the code, and that English text is the `msgid`
+of the catalog. There is no English `.po` file: when a translation is missing,
+`gettext` returns the English text.
+
+### For translators
+
+You only ever edit `.po` files. The binary `.mo` files are compiled
+automatically when the bot starts, so they are not in git.
+
+```bash
+# after a developer adds or changes English strings
+make i18n-update          # refresh locales/messages.pot and merge into every .po
+# edit locales/it.po with Poedit, Weblate, or any editor
+make i18n-check           # report untranslated or fuzzy entries
+```
+
+Rules that the test suite enforces:
+
+1. **Keep every `%(name)s` placeholder exactly as it appears in the `msgid`.**
+   You may reorder them, but you may not rename, add, or drop one. A mismatch
+   makes the bot fall back to English for that message.
+2. **Translate every entry and leave none fuzzy.** `make i18n-check` lists what
+   is missing.
+3. **Units stay metric.** `mm`, `cm` and `m` are SI symbols and are not
+   translated. `pts` is a word and is translated (`p.ti` in Italian).
+4. **Do not add Telegram markup.** Only the two messages that already use
+   `parse_mode` may contain `*`, `_` or backticks, and only where the English
+   text does.
+
+### For developers
+
+- Wrap user-facing text in `_("...")` or `ngettext("one", "many", n)`. Never
+  pass a variable as the `msgid`: a translated string is data, not a template.
+  `tests/test_i18n.py` scans the AST and fails if you do.
+- Interpolate with `%`-mapping, never `str.format`:
+  `_("Hello %(name)s", name=value)`. `%`-mapping cannot reach into Python
+  objects, so a malicious catalog cannot exploit it.
+- Format numbers with `format_decimal_local`, percentages with
+  `format_percent_local`, and dates with `format_date_local` /
+  `format_time_local` / `format_datetime_local`. Do not use f-string number
+  formatting: it always uses a dot and ignores the user's language.
+- When a message is sent with `parse_mode`, escape every interpolated value with
+  `telegram.helpers.escape_markdown(value, version=1)`.
+- Add the new English string to `locales/it.po` in the same change.
+  `tests/test_i18n.py` fails if a source string is missing from the catalog.
+
+### Adding a language
+
+1. Add the language code to `SUPPORTED_LANGUAGES` in `app/i18n.py`.
+2. Create the catalog: `bin/pybabel init -D messages -i locales/messages.pot -o locales/<code>.po -l <code>`.
+3. Translate it, then run `make i18n-check`.
+4. Add the code to the `BOT_LANGUAGE` documentation in `env-example.txt` and
+   `README.md`.
 
 ## Continuous Integration
 

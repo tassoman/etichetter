@@ -2,6 +2,6 @@
 # These are NOT needed to run the bot in production.
 # Install with:  bin/python -m pip install -r requirements-dev.txt
 
-pytest>=9.2.0
-pytest-asyncio>=1.5.0
-pytest-cov>=7.1.0
+pytest
+pytest-asyncio
+pytest-cov

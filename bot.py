@@ -1,13 +1,16 @@
 import argparse
 import logging
+from telegram import Update
 from telegram.ext import (
     Application,
     MessageHandler,
     CommandHandler,
     CallbackQueryHandler,
+    TypeHandler,
     filters,
 )
 from app.config import BOT_TOKEN, AUDIO_DIR, LOG_LEVEL
+from app.i18n import compile_catalogs, set_language_from_update
 from app.handlers import (
     cmd_start,
     cmd_status,
@@ -55,12 +58,19 @@ def main() -> None:
     )
 
     AUDIO_DIR.mkdir(exist_ok=True)
+    compile_catalogs()
     app = (
         Application.builder()
         .token(BOT_TOKEN)
         .post_init(on_startup)
         .post_stop(on_shutdown)
         .build()
+    )
+
+    # Language selection runs before every other handler (group -1) and does
+    # not stop them: it only records the sender's Telegram UI language.
+    app.add_handler(
+        TypeHandler(Update, set_language_from_update), group=-1
     )
 
     # Commands

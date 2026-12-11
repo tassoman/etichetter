@@ -10,6 +10,7 @@ import socket
 import httpx
 
 from app.config import PUBLIC_IP_FALLBACK_URL, PUBLIC_IP_URL
+from app.i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -101,12 +102,15 @@ def format_ips(
 
     IPv4 is the primary address. IPv6 is shown only when IPv4 is unavailable,
     i.e. when it is the fallback that was actually used.
+
+    Addresses are identifiers, not prose: they are never localized.
     """
-    lines = ["🌐 Network", f"Private: {private_ip}"]
+    shown_private = _("unknown") if private_ip == "unknown" else private_ip
+    lines = [_("🌐 Network"), _("Private: %(ip)s", ip=shown_private)]
     if public_ipv4:
-        lines.append(f"Public:  {public_ipv4} (IPv4)")
+        lines.append(_("Public:  %(ip)s (IPv4)", ip=public_ipv4))
     elif public_ipv6:
-        lines.append(f"Public:  {public_ipv6} (IPv6)")
+        lines.append(_("Public:  %(ip)s (IPv6)", ip=public_ipv6))
     else:
-        lines.append("Public:  unavailable")
+        lines.append(_("Public:  unavailable"))
     return "\n".join(lines)

@@ -58,6 +58,18 @@ BROTHER_QL_WIDTH=696
 
 
 # -----------------------------------------------------------------------------
+# Language
+# -----------------------------------------------------------------------------
+
+# Default language for messages that have no user context: admin alerts,
+# heartbeat reports, startup and shutdown notices. Messages sent to a user
+# follow that user's Telegram interface language instead.
+# Supported: en, it. An unsupported value falls back to English.
+# Default: en
+BOT_LANGUAGE=en
+
+
+# -----------------------------------------------------------------------------
 # Logging
 # -----------------------------------------------------------------------------
 

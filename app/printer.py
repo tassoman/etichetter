@@ -9,6 +9,7 @@ from brother_ql.backends.helpers import send
 from brother_ql.raster import BrotherQLRaster
 from brother_ql.exceptions import BrotherQLError
 from app.config import MODEL, BACKEND, PRINTER, LABEL_SIZE
+from app.i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -23,21 +24,35 @@ class PrinterAlertError(Exception):
 def classify_printer_errors(errors: list[str]) -> PrinterAlertError:
     joined = " ".join(errors).lower()
     if "no media" in joined or "end of media" in joined or "paper" in joined:
-        return PrinterAlertError("no_paper", "🧻 Paper roll finished! Please load a new 62mm roll.")
+        return PrinterAlertError(
+            "no_paper",
+            _("🧻 Paper roll finished! Please load a new %(label)smm roll.", label=LABEL_SIZE),
+        )
     if "cover" in joined:
-        return PrinterAlertError("cover_open", "🔓 Printer cover is open! Please close it.")
+        return PrinterAlertError(
+            "cover_open", _("🔓 Printer cover is open! Please close it.")
+        )
     if "media" in joined or "width" in joined or "incompatible" in joined:
-        return PrinterAlertError("wrong_label", "📏 Wrong label roll installed (expected 62mm).")
-    return PrinterAlertError("print_error", f"⚠️ Printer error: {', '.join(errors)}")
+        return PrinterAlertError(
+            "wrong_label",
+            _("📏 Wrong label roll installed (expected %(label)smm).", label=LABEL_SIZE),
+        )
+    return PrinterAlertError(
+        "print_error", _("⚠️ Printer error: %(errors)s", errors=", ".join(errors))
+    )
 
 
 def check_device_available() -> None:
     if BACKEND == "linux_kernel" and PRINTER.startswith("file://"):
         dev_path = Path(PRINTER.removeprefix("file://"))
         if not dev_path.exists():
-            raise PrinterAlertError("not_connected", "🔌 Printer not connected or powered off.")
+            raise PrinterAlertError(
+                "not_connected", _("🔌 Printer not connected or powered off.")
+            )
         if not os.access(dev_path, os.R_OK | os.W_OK):
-            raise PrinterAlertError("not_connected", "🔒 Permission denied accessing printer device.")
+            raise PrinterAlertError(
+                "not_connected", _("🔒 Permission denied accessing printer device.")
+            )
 
 
 def prepare_photo_preview(png_bytes: bytes) -> bytes:
@@ -82,17 +97,25 @@ def print_png_bytes(png_bytes: bytes, *, dither: bool = False) -> None:
         )
     except (FileNotFoundError, PermissionError, OSError) as e:
         logger.error("OS/USB device error: %s", e)
-        raise PrinterAlertError("not_connected", "🔌 Printer disconnected while printing.") from e
+        raise PrinterAlertError(
+            "not_connected", _("🔌 Printer disconnected while printing.")
+        ) from e
     except BrotherQLError as e:
         msg = str(e).lower()
         logger.error("BrotherQLError: %s", e)
         if any(k in msg for k in ("no device", "not found", "open")):
-            raise PrinterAlertError("not_connected", "🔌 Printer not connected or powered off.") from e
-        raise PrinterAlertError("print_error", f"⚠️ Printer error: {e}") from e
+            raise PrinterAlertError(
+                "not_connected", _("🔌 Printer not connected or powered off.")
+            ) from e
+        raise PrinterAlertError(
+            "print_error", _("⚠️ Printer error: %(error)s", error=e)
+        ) from e
 
     if isinstance(result, dict):
         errors = (result.get("printer_state") or {}).get("errors") or []
         if errors:
             raise classify_printer_errors(errors)
         if not result.get("did_print", True):
-            raise PrinterAlertError("print_error", "⚠️ Printer did not complete the print job.")
+            raise PrinterAlertError(
+                "print_error", _("⚠️ Printer did not complete the print job.")
+            )

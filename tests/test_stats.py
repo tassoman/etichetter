@@ -35,12 +35,15 @@ from app.stats import (
     format_totals,
     format_type_breakdown,
     init_db,
+    is_too_tall,
     label_height_mm,
+    label_ratio,
     points_for,
     previous_roll_id,
     record_print,
     roll_bounds,
     start_new_roll,
+    too_tall_message,
 )
 
 UTC = timezone.utc
@@ -71,11 +74,11 @@ def record(user_id=1, name="Mario", username=None, height_mm=62.0, mode="text", 
 @pytest.mark.parametrize(
     "height_mm, expected",
     [
-        (31.0, 15.0),  # half-width landscape: maximum reward
+        (31.0, 20.0),  # half-width landscape: maximum reward
         (62.0, 10.0),  # square: the baseline
-        (93.0, 5.0),
-        (124.0, 0.0),  # double height: no gain, no loss
-        (186.0, -10.0),  # triple height: penalised
+        (93.0, 0.0),
+        (124.0, -10.0),  # double height
+        (186.0, -20.0),  # triple height: penalty capped
     ],
 )
 def test_points_for_known_ratios(height_mm, expected):
@@ -85,18 +88,58 @@ def test_points_for_known_ratios(height_mm, expected):
 
 def test_points_for_floors_the_ratio_at_half_width():
     """A very short label cannot earn more than the 0.5-ratio maximum."""
-    assert points_for(1.0) == 15.0
-    assert points_for(0.0) == 15.0
+    assert points_for(1.0) == 20.0
+    assert points_for(0.0) == 20.0
+
+
+def test_points_for_caps_the_penalty_at_two_and_a_half_widths():
+    """Anything 2.5x or taller scores the same -20."""
+    assert points_for(155.0) == -20.0
+    assert points_for(248.0) == -20.0
+    assert points_for(1000.0) == -20.0
 
 
 def test_points_for_keeps_negative_values():
     """Wasting paper produces a negative score, which is kept for ranking."""
-    assert points_for(248.0) == -20.0
+    assert points_for(124.0) == -10.0
 
 
 def test_points_for_rounds_to_one_decimal():
     """Scores are rounded so the display never shows float noise."""
-    assert points_for(65.0) == 9.5
+    assert points_for(65.0) == 9.0
+
+
+# --------------------------------------------------------------------------- #
+# label_ratio / is_too_tall - the print refusal limit
+# --------------------------------------------------------------------------- #
+def test_label_ratio_of_a_square_label_is_one():
+    assert label_ratio(62.0) == pytest.approx(1.0)
+
+
+def test_label_ratio_of_a_half_height_label_is_half():
+    assert label_ratio(31.0) == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("height_mm", [0.0, 31.0, 62.0, 124.0, 155.0])
+def test_labels_up_to_the_limit_are_allowed(height_mm):
+    """Exactly 2.5x is still printable; the limit is exclusive."""
+    assert is_too_tall(height_mm) is False
+
+
+@pytest.mark.parametrize("height_mm", [155.1, 186.0, 248.0, 1000.0])
+def test_labels_above_the_limit_are_refused(height_mm):
+    """Anything taller than 2.5x the width is rejected."""
+    assert is_too_tall(height_mm) is True
+
+
+def test_too_tall_message_reports_the_numbers():
+    """The refusal explains the height, the ratio and the maximum."""
+    message = too_tall_message(186.0)
+
+    assert "186 mm" in message
+    assert "3.0×" in message
+    assert "2.5×" in message
+    assert "155 mm" in message
 
 
 # --------------------------------------------------------------------------- #
@@ -332,7 +375,7 @@ def test_record_print_stores_the_computed_points(stats_db):
 
     rows = fetch_leaderboard(*day_bounds())
 
-    assert rows[0]["points"] == 15.0
+    assert rows[0]["points"] == 20.0
 
 
 def test_totals_round_trip(stats_db):
@@ -587,7 +630,7 @@ def test_today_text_contains_podium_totals_and_breakdown(stats_db):
 
     text = build_today_text()
 
-    assert "🥇 Laura (15.0 pts)" in text
+    assert "🥇 Laura (20.0 pts)" in text
     assert "🥈 Mario (10.0 pts)" in text
     assert "Today totals: 9.3 cm of paper in 2 stickers for 2 participants" in text
     assert "text 50% (1) / photos 50% (1)" in text

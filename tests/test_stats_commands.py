@@ -156,6 +156,44 @@ async def test_successful_print_is_recorded(admin, print_pipeline):
     )
 
 
+async def test_a_label_taller_than_the_limit_is_refused(admin, print_pipeline, monkeypatch):
+    """A label above 2.5x the width is never sent to the printer."""
+    monkeypatch.setattr(handlers, "label_height_mm", lambda png: 186.0)
+    printer = MagicMock()
+    monkeypatch.setattr(handlers, "print_png_bytes", printer)
+    query = make_query(admin, "print:text")
+
+    await handle_callback(make_callback_update(query), make_context(pending_image=b"raw"))
+
+    printer.assert_not_called()
+    print_pipeline.assert_not_called()
+    assert "too tall" in query.edit_message_text.await_args.args[0].lower()
+
+
+async def test_a_label_at_the_limit_is_printed(admin, print_pipeline, monkeypatch):
+    """Exactly 2.5x is allowed through."""
+    monkeypatch.setattr(handlers, "label_height_mm", lambda png: 155.0)
+    printer = MagicMock()
+    monkeypatch.setattr(handlers, "print_png_bytes", printer)
+    query = make_query(admin, "print:text")
+
+    await handle_callback(make_callback_update(query), make_context(pending_image=b"raw"))
+
+    printer.assert_called_once()
+    print_pipeline.assert_called_once()
+
+
+async def test_a_refused_label_keeps_the_pending_image(admin, print_pipeline, monkeypatch):
+    """The user can retry with a different image without re-uploading."""
+    monkeypatch.setattr(handlers, "label_height_mm", lambda png: 186.0)
+    context = make_context(pending_image=b"raw")
+    query = make_query(admin, "print:text")
+
+    await handle_callback(make_callback_update(query), context)
+
+    assert context.user_data["pending_image"] == b"raw"
+
+
 async def test_photo_print_is_recorded_with_its_mode(admin, print_pipeline):
     """The mode is passed through so text and photo can be counted apart."""
     query = make_query(admin, "print:photo")
@@ -187,7 +225,7 @@ async def test_recording_failure_does_not_break_the_print(admin, print_pipeline)
     await handle_callback(make_callback_update(query), make_context(pending_image=b"raw"))
 
     query.edit_message_text.assert_awaited()
-    assert "✅ Printed" in query.edit_message_text.await_args.args[0]
+    assert "Your label was printed" in query.edit_message_text.await_args.args[0]
 
 
 async def test_preview_does_not_record_a_print(admin, print_pipeline, monkeypatch):

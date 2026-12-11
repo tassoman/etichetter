@@ -39,6 +39,13 @@ MM_PER_PX = LABEL_WIDTH_MM / TARGET_WIDTH
 #: so a very short sticker cannot earn an unbounded number of points.
 MIN_RATIO = 0.5
 
+#: A label taller than 2.5x its width is treated as 2.5x, which caps the
+#: penalty at -20 points.
+MAX_RATIO = 2.5
+
+#: Points lost per unit of height ratio above a square label.
+POINTS_SLOPE = 20
+
 #: Sentinel bounds used by the all-time queries.
 _ALL_START = "0001-01-01T00:00:00+00:00"
 _ALL_END = "9999-12-31T23:59:59+00:00"
@@ -182,14 +189,34 @@ def points_for(height_mm: float) -> float:
     A square label (height == width) is worth 10 points. Saving paper is
     rewarded, wasting it is penalised::
 
-        ratio = max(0.5, height_mm / 62)
-        points = 10 - (ratio - 1) * 10
+        ratio  = min(2.5, max(0.5, height_mm / 62))
+        points = 10 - (ratio - 1) * 20
 
-    So 31 mm -> 15.0, 62 mm -> 10.0, 124 mm -> 0.0, 186 mm -> -10.0.
+    So 31 mm -> 20.0, 62 mm -> 10.0, 124 mm -> -10.0, 155 mm and taller -> -20.0.
     Negative scores are kept: they are part of the ranking.
     """
-    ratio = max(MIN_RATIO, height_mm / LABEL_WIDTH_MM)
-    return round(10 - (ratio - 1) * 10, 1)
+    ratio = min(MAX_RATIO, max(MIN_RATIO, height_mm / LABEL_WIDTH_MM))
+    return round(10 - (ratio - 1) * POINTS_SLOPE, 1)
+
+
+def label_ratio(height_mm: float) -> float:
+    """Height relative to the label width: 1.0 is a square label."""
+    return height_mm / LABEL_WIDTH_MM
+
+
+def is_too_tall(height_mm: float) -> bool:
+    """True when a label exceeds the maximum allowed height ratio."""
+    return label_ratio(height_mm) > MAX_RATIO
+
+
+def too_tall_message(height_mm: float) -> str:
+    """Explain why a label was refused, with the numbers involved."""
+    return (
+        f"🚫 Label too tall: {height_mm:.0f} mm is "
+        f"{label_ratio(height_mm):.1f}× the {LABEL_WIDTH_MM:.0f} mm width. "
+        f"The maximum is {MAX_RATIO:g}× "
+        f"({LABEL_WIDTH_MM * MAX_RATIO:.0f} mm)."
+    )
 
 
 # --------------------------------------------------------------------------- #

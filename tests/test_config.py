@@ -39,6 +39,8 @@ def load_config(monkeypatch, **env):
         "BROTHER_QL_PRINTER",
         "BROTHER_QL_LABEL",
         "BROTHER_QL_WIDTH",
+        "STATS_DB_FILE",
+        "STATS_TIMEZONE",
         "STATUS_STATE_FILE",
         "STATUS_HEARTBEAT_SECONDS",
         "STATUS_FAILURE_THRESHOLD",
@@ -78,6 +80,7 @@ def test_defaults_when_only_token_is_set(monkeypatch):
     assert cfg.PRINTER == "file:///dev/usb/lp0"
     assert cfg.LABEL_SIZE == "62"
     assert cfg.TARGET_WIDTH == 696
+    assert cfg.STATS_TIMEZONE == ""
     assert cfg.STATUS_HEARTBEAT_SECONDS == 60
     assert cfg.STATUS_FAILURE_THRESHOLD == 2
     assert cfg.PUBLIC_IP_URL == "https://ipv4.myip.wtf/json"
@@ -90,6 +93,32 @@ def test_default_state_file_lives_in_repo(monkeypatch):
 
     assert cfg.STATUS_STATE_FILE.name == "bot_status.json"
     assert cfg.STATUS_STATE_FILE.parent.name == "state"
+
+
+def test_default_stats_db_lives_in_repo(monkeypatch):
+    """The statistics database defaults to ``state/stats.sqlite3``."""
+    cfg = load_config(monkeypatch, TELEGRAM_BOT_TOKEN="abc")
+
+    assert cfg.STATS_DB_FILE.name == "stats.sqlite3"
+    assert cfg.STATS_DB_FILE.parent.name == "state"
+
+
+def test_stats_db_can_be_overridden(monkeypatch):
+    """An explicit STATS_DB_FILE is used as-is."""
+    cfg = load_config(
+        monkeypatch, TELEGRAM_BOT_TOKEN="abc", STATS_DB_FILE="/var/tmp/stats.db"
+    )
+
+    assert str(cfg.STATS_DB_FILE) == "/var/tmp/stats.db"
+
+
+def test_stats_timezone_can_be_set(monkeypatch):
+    """STATS_TIMEZONE is passed through verbatim."""
+    cfg = load_config(
+        monkeypatch, TELEGRAM_BOT_TOKEN="abc", STATS_TIMEZONE="Europe/Rome"
+    )
+
+    assert cfg.STATS_TIMEZONE == "Europe/Rome"
 
 
 def test_state_file_can_be_overridden(monkeypatch):

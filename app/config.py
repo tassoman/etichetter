@@ -22,6 +22,13 @@ PRINTER = os.getenv("BROTHER_QL_PRINTER", "file:///dev/usb/lp0")
 LABEL_SIZE = os.getenv("BROTHER_QL_LABEL", "62")
 TARGET_WIDTH = int(os.getenv("BROTHER_QL_WIDTH", "696"))
 
+# Print statistics
+STATS_DB_FILE = Path(
+    os.getenv("STATS_DB_FILE") or str(BASE_DIR / "state" / "stats.sqlite3")
+)
+# Empty means "use the server's local timezone" for the /today day boundary.
+STATS_TIMEZONE = os.getenv("STATS_TIMEZONE") or ""
+
 # Bot status reporting
 STATUS_STATE_FILE = Path(
     os.getenv("STATUS_STATE_FILE") or str(BASE_DIR / "state" / "bot_status.json")

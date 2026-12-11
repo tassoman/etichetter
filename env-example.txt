@@ -11,6 +11,12 @@ TELEGRAM_BOT_TOKEN=your_bot_token_here
 # Optional: restrict printing to your Telegram numeric user ID(s)
 ALLOWED_TELEGRAM_USERS=
 
+# Print statistics (admin-only /today, /stats, /roll, /newroll)
+# Where the SQLite database is stored. Default: state/stats.sqlite3
+STATS_DB_FILE=
+# Timezone used to decide where "today" starts. Empty = server local time.
+STATS_TIMEZONE=
+
 # Bot status reporting (admin notifications)
 # Where the online/offline state is persisted. Default: state/bot_status.json
 STATUS_STATE_FILE=

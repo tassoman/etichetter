@@ -14,6 +14,7 @@ Etichetter is a Telegram bot that turns photos, image files, and static stickers
   - **Photo / Image:** Gamma-adjusted grayscale output with monochrome dithering
 - Optional Telegram user allowlist and administrator-only previews and audio tests
 - Administrator status reports: online/offline transitions with downtime and reason, plus private and public IP addresses
+- Print statistics in SQLite: daily and all-time leaderboards, paper usage, and per-roll comparisons
 - Brother QL device validation and Telegram alerts for missing paper, open covers, wrong label rolls, permissions, and disconnections
 - Linux systemd service example for running the bot continuously
 - Bash helpers for direct Brother QL printing and dry-run previews
@@ -86,6 +87,8 @@ STATUS_HEARTBEAT_SECONDS=60
 STATUS_FAILURE_THRESHOLD=2
 PUBLIC_IP_URL=https://ipv4.myip.wtf/json
 PUBLIC_IP_FALLBACK_URL=https://myip.wtf/json
+STATS_DB_FILE=
+STATS_TIMEZONE=
 ```
 
 - `BROTHER_QL_MODEL`: Brother QL printer model.
@@ -100,6 +103,8 @@ PUBLIC_IP_FALLBACK_URL=https://myip.wtf/json
 - `STATUS_FAILURE_THRESHOLD`: Consecutive failed heartbeats required before the bot declares itself offline. `2` means an outage is detected after roughly two minutes.
 - `PUBLIC_IP_URL`: Public IP lookup endpoint, IPv4 preferred.
 - `PUBLIC_IP_FALLBACK_URL`: Endpoint used only when the IPv4 lookup fails.
+- `STATS_DB_FILE`: SQLite database for print statistics. Defaults to `state/stats.sqlite3`.
+- `STATS_TIMEZONE`: Timezone that defines where "today" starts for `/today`, such as `Europe/Rome`. Empty means the server's local timezone.
 
 6. Start the bot:
 
@@ -158,6 +163,49 @@ Heartbeat FAILED (1/2): TimedOut - retrying in 60s
 Because the line is emitted at `WARNING`, it is visible with the default `LOG_LEVEL=WARNING`. A missing line therefore means the process itself is not running, which makes the journal a liveness check independent of Telegram.
 
 The public IP is checked every two heartbeats (driven by minute parity) against `PUBLIC_IP_URL`, falling back to `PUBLIC_IP_FALLBACK_URL` only when the IPv4 lookup fails. The lookup service allows one request per minute per IP address, so the default cadence stays well inside that limit.
+
+## Print Statistics
+
+Every successful print is recorded in a SQLite database (`STATS_DB_FILE`, default `state/stats.sqlite3`). A failed print is never counted. For each print the bot stores the Telegram user id, the timestamp, the print mode (text or photo), the label height in millimetres, and the score it earned.
+
+The label width is fixed at 62 mm, so the height follows from the processed image's pixel aspect ratio. Scoring rewards saving paper and penalises wasting it:
+
+```text
+ratio  = max(0.5, height_mm / 62)
+points = 10 - (ratio - 1) * 10
+```
+
+A square label is worth 10 points, a half-height landscape label 15, a double-height portrait label 0, and a triple-height one −10. Negative scores are kept and summed, so a wasteful print really does cost the participant points.
+
+Four administrator-only commands report on the data:
+
+```text
+/today
+/stats
+/roll
+/newroll
+```
+
+- **`/today`** — a podium of the three most active participants of the current day, then the day's totals and the text/photo split:
+
+  ```text
+  🥇 Mario (13.0 pts)
+  🥈 Laura (9.5 pts)
+  🥉 Franz (-2.2 pts)
+
+  Today totals: 2.43 m of paper in 53 stickers for 12 participants
+  text 33% (3) / photos 67% (6)
+  ```
+
+  When nobody has printed yet the reply is simply `No prints today yet.` The day boundary follows `STATS_TIMEZONE`, or the server's local timezone when it is unset.
+
+- **`/stats`** — the same podium and totals for all time, since the bot first started recording.
+
+- **`/roll`** — totals for the current roll, compared with the previous roll and with the average of all closed rolls. Both the reference values and the deltas are shown. No podium is included.
+
+- **`/newroll`** — closes the current roll and starts a new one, replying with a summary of the roll just closed. It refuses when the current roll has no prints, so roll numbers never have gaps. Starting a new roll does not affect `/today`, which stays calendar-based.
+
+Participants are identified by their Telegram user id, because names change. The most recent name is stored for display only, falling back to `@username` and then to the numeric id.
 
 ## Printer Permissions
 

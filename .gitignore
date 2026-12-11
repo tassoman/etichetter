@@ -2,6 +2,10 @@
 preview/
 state/
 
+# Compiled translation catalogs: generated at startup from the .po files.
+locales/*.mo
+locales/*.mo.tmp
+
 # Test artifacts
 .coverage
 .coverage.*

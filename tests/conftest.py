@@ -18,12 +18,31 @@ os.environ.setdefault("TELEGRAM_BOT_TOKEN", "test-token-not-a-real-token")
 os.environ.setdefault("ADMIN_TELEGRAM_USER", "4242")
 os.environ.setdefault("ALLOWED_TELEGRAM_USERS", "")
 os.environ.setdefault("LOG_LEVEL", "INFO")
+# The suite asserts English output; pin the instance default explicitly so a
+# developer's shell cannot change it.
+os.environ.setdefault("BOT_LANGUAGE", "en")
 # Keep the state file away from the real one even before a test overrides it.
 os.environ.setdefault("STATUS_STATE_FILE", "/tmp/etichetter-test-status.json")
 
 import pytest  # noqa: E402  (after the env setup on purpose)
 
 from datetime import datetime, timezone  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _english_by_default():
+    """Force every test to run in English, whatever the developer's shell says.
+
+    ``app.i18n`` keeps the current language in a ``ContextVar``; a test that
+    switches language must not leak into the next one.
+    """
+    import app.i18n as i18n
+
+    token = i18n.set_language("en")
+    try:
+        yield
+    finally:
+        i18n.reset_language(token)
 
 
 @pytest.fixture

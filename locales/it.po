@@ -1,0 +1,467 @@
+# Italian translations for Etichetter.
+# Copyright (C) 2026 Etichetter
+# This file is distributed under the same license as the Etichetter project.
+#
+# Translation rules (see CONTRIBUTING.md):
+#   * Keep every %(name)s placeholder exactly as it appears in the msgid.
+#   * Never add a placeholder that is not in the msgid.
+#   * Units stay metric: mm, cm, m are SI symbols and are not translated.
+#   * "pts" is a word and IS translated ("p.ti").
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Etichetter\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-11 03:12+0100\n"
+"PO-Revision-Date: 2026-12-11 03:30+0100\n"
+"Last-Translator: Etichetter contributors\n"
+"Language-Team: Italian\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: app/handlers.py:66
+msgid "📝 Text / Barcode"
+msgstr "📝 Testo / Codice a barre"
+
+#: app/handlers.py:67
+msgid "🖼️ Photo / Image"
+msgstr "🖼️ Foto / Immagine"
+
+#: app/handlers.py:73
+msgid "👁️ Preview Text"
+msgstr "👁️ Anteprima testo"
+
+#: app/handlers.py:74
+msgid "👁️ Preview Photo"
+msgstr "👁️ Anteprima foto"
+
+#: app/handlers.py:82
+msgid "Text / Barcode"
+msgstr "Testo / Codice a barre"
+
+#: app/handlers.py:82
+msgid "Photo / Image"
+msgstr "Foto / Immagine"
+
+#: app/handlers.py:87
+msgid "text mode"
+msgstr "modalità testo"
+
+#: app/handlers.py:87
+msgid "photo mode"
+msgstr "modalità foto"
+
+#: app/handlers.py:96
+msgid "🔧 *Admin mode active:* Preview & `/test_audio` enabled."
+msgstr "🔧 *Modalità amministratore attiva:* anteprime e `/test_audio` abilitati."
+
+#: app/handlers.py:101
+#, python-format
+msgid ""
+"🖨️ **Brother %(model)s (%(label)smm) Label Printer**\n"
+"\n"
+"1️⃣ Attach an **image** (photo or file) or a **static sticker**.\n"
+"2️⃣ Tap **Text / Barcode** or **Photo / Image** to print.\n"
+"%(admin_note)s"
+msgstr ""
+"🖨️ **Stampante di etichette Brother %(model)s (%(label)smm)**\n"
+"\n"
+"1️⃣ Allega un'**immagine** (foto o file) o uno **sticker statico**.\n"
+"2️⃣ Tocca **Testo / Codice a barre** o **Foto / Immagine** per stampare.\n"
+"%(admin_note)s"
+
+#: app/handlers.py:166
+#, python-format
+msgid "🔊 Test alert: `%(key)s`"
+msgstr "🔊 Avviso di prova: `%(key)s`"
+
+#: app/handlers.py:177
+#, python-format
+msgid "No `.ogg` or `.mp3` files found in `%(dir)s`."
+msgstr "Nessun file `.ogg` o `.mp3` trovato in `%(dir)s`."
+
+#: app/handlers.py:184
+#, python-format
+msgid "Found %(n)s audio file. Playing back..."
+msgid_plural "Found %(n)s audio files. Playing back..."
+msgstr[0] "Trovato %(n)s file audio. Riproduzione in corso..."
+msgstr[1] "Trovati %(n)s file audio. Riproduzione in corso..."
+
+#: app/handlers.py:196
+#, python-format
+msgid "🔊 `%(name)s`"
+msgstr "🔊 `%(name)s`"
+
+#: app/handlers.py:204
+msgid "Unauthorized user."
+msgstr "Utente non autorizzato."
+
+#: app/handlers.py:221
+msgid "Select print mode:"
+msgstr "Seleziona la modalità di stampa:"
+
+#: app/handlers.py:231
+msgid ""
+"🚫 Only images (photos or PNG/JPG/WEBP files) and static stickers are "
+"allowed."
+msgstr ""
+"🚫 Sono consentite solo immagini (foto o file PNG/JPG/WEBP) e sticker "
+"statici."
+
+#: app/handlers.py:248
+msgid "⚠️ Image expired. Please attach an image or sticker again."
+msgstr "⚠️ Immagine scaduta. Allega di nuovo un'immagine o uno sticker."
+
+#: app/handlers.py:255
+msgid "Admin only."
+msgstr "Solo amministratori."
+
+#: app/handlers.py:260
+#, python-format
+msgid "Generating preview (%(mode)s)..."
+msgstr "Generazione anteprima (%(mode)s)..."
+
+#: app/handlers.py:270
+#, python-format
+msgid "👁️ Preview (%(mode)s)"
+msgstr "👁️ Anteprima (%(mode)s)"
+
+#: app/handlers.py:273
+msgid "Ready to print? Choose a mode:"
+msgstr "Pronto a stampare? Scegli una modalità:"
+
+#: app/handlers.py:279
+#, python-format
+msgid "❌ Preview failed: %(error)s"
+msgstr "❌ Anteprima non riuscita: %(error)s"
+
+#: app/handlers.py:287
+#, python-format
+msgid "🖨️ Printing (%(label)s)..."
+msgstr "🖨️ Stampa in corso (%(label)s)..."
+
+#: app/handlers.py:299
+msgid "✅ Your label was printed, enjoy it!"
+msgstr "✅ La tua etichetta è stata stampata, buon divertimento!"
+
+#: app/handlers.py:301
+msgid "❌ Print aborted (see alert below)."
+msgstr "❌ Stampa interrotta (vedi l'avviso qui sotto)."
+
+#: app/handlers.py:304
+msgid "❌ Print failed."
+msgstr "❌ Stampa non riuscita."
+
+#: app/handlers.py:308
+#, python-format
+msgid "⚠️ Error: %(error)s"
+msgstr "⚠️ Errore: %(error)s"
+
+#: app/netinfo.py:120
+msgid "unknown"
+msgstr "sconosciuto"
+
+#: app/netinfo.py:121
+msgid "🌐 Network"
+msgstr "🌐 Rete"
+
+#: app/netinfo.py:121
+#, python-format
+msgid "Private: %(ip)s"
+msgstr "Privato: %(ip)s"
+
+#: app/netinfo.py:123
+#, python-format
+msgid "Public:  %(ip)s (IPv4)"
+msgstr "Pubblico:  %(ip)s (IPv4)"
+
+#: app/netinfo.py:125
+#, python-format
+msgid "Public:  %(ip)s (IPv6)"
+msgstr "Pubblico:  %(ip)s (IPv6)"
+
+#: app/netinfo.py:127
+msgid "Public:  unavailable"
+msgstr "Pubblico:  non disponibile"
+
+#: app/printer.py:26
+#, python-format
+msgid "🧻 Paper roll finished! Please load a new %(label)smm roll."
+msgstr "🧻 Rotolo di carta esaurito! Carica un nuovo rotolo da %(label)smm."
+
+#: app/printer.py:30
+msgid "🔓 Printer cover is open! Please close it."
+msgstr "🔓 Il coperchio della stampante è aperto! Chiudilo."
+
+#: app/printer.py:34
+#, python-format
+msgid "📏 Wrong label roll installed (expected %(label)smm)."
+msgstr "📏 Rotolo di etichette errato (atteso %(label)smm)."
+
+#: app/printer.py:37
+#, python-format
+msgid "⚠️ Printer error: %(errors)s"
+msgstr "⚠️ Errore della stampante: %(errors)s"
+
+#: app/printer.py:45
+msgid "🔌 Printer not connected or powered off."
+msgstr "🔌 Stampante non collegata o spenta."
+
+#: app/printer.py:49
+msgid "🔒 Permission denied accessing printer device."
+msgstr "🔒 Permesso negato nell'accesso al dispositivo della stampante."
+
+#: app/printer.py:85
+msgid "🔌 Printer disconnected while printing."
+msgstr "🔌 Stampante scollegata durante la stampa."
+
+#: app/printer.py:91
+#, python-format
+msgid "⚠️ Printer error: %(error)s"
+msgstr "⚠️ Errore della stampante: %(error)s"
+
+#: app/printer.py:98
+msgid "⚠️ Printer did not complete the print job."
+msgstr "⚠️ La stampante non ha completato il lavoro di stampa."
+
+#: app/stats.py:196
+#, python-format
+msgid ""
+"🚫 Label too tall: %(height)s mm is %(ratio)s× the %(width)s mm width. The "
+"maximum is %(max)s× (%(limit)s mm)."
+msgstr ""
+"🚫 Etichetta troppo alta: %(height)s mm sono %(ratio)s× la larghezza di "
+"%(width)s mm. Il massimo è %(max)s× (%(limit)s mm)."
+
+#: app/stats.py:487
+#, python-format
+msgid "%(value)s m"
+msgstr "%(value)s m"
+
+#: app/stats.py:488
+#, python-format
+msgid "%(value)s cm"
+msgstr "%(value)s cm"
+
+#: app/stats.py:493
+#, python-format
+msgid "%(points)s pts"
+msgstr "%(points)s p.ti"
+
+#: app/stats.py:504
+msgid "text 0% (0) / photos 0% (0)"
+msgstr "testi 0% (0) / foto 0% (0)"
+
+#: app/stats.py:507
+#, python-format
+msgid "text %(text_pct)s (%(text_n)s) / photos %(photo_pct)s (%(photo_n)s)"
+msgstr "testi %(text_pct)s (%(text_n)s) / foto %(photo_pct)s (%(photo_n)s)"
+
+#: app/stats.py:517
+msgid "sticker"
+msgid_plural "stickers"
+msgstr[0] "etichetta"
+msgstr[1] "etichette"
+
+#: app/stats.py:518
+msgid "participant"
+msgid_plural "participants"
+msgstr[0] "partecipante"
+msgstr[1] "partecipanti"
+
+#: app/stats.py:521
+#, python-format
+msgid ""
+"%(paper)s of paper in %(prints)s %(stickers)s for %(participants)s %(people)s"
+msgstr ""
+"%(paper)s di carta in %(prints)s %(stickers)s per %(participants)s %(people)s"
+
+#: app/stats.py:512
+#, python-format
+msgid "%(sign)s%(value)s m"
+msgstr "%(sign)s%(value)s m"
+
+#: app/stats.py:512
+#, python-format
+msgid "%(sign)s%(value)s cm"
+msgstr "%(sign)s%(value)s cm"
+
+#: app/stats.py:526
+#, python-format
+msgid "%(sign)s%(count)s %(word)s"
+msgstr "%(sign)s%(count)s %(word)s"
+
+#: app/stats.py:540
+msgid "No prints today yet."
+msgstr "Nessuna stampa oggi."
+
+#: app/stats.py:548
+#, python-format
+msgid "Today totals: %(totals)s"
+msgstr "Totali di oggi: %(totals)s"
+
+#: app/stats.py:557
+msgid "No prints yet."
+msgstr "Nessuna stampa."
+
+#: app/stats.py:563
+msgid "📊 All-time stats"
+msgstr "📊 Statistiche complessive"
+
+#: app/stats.py:567
+#, python-format
+msgid "All-time totals: %(totals)s"
+msgstr "Totali complessivi: %(totals)s"
+
+#: app/stats.py:579
+#, python-format
+msgid "🧻 Roll #%(id)s"
+msgstr "🧻 Rotolo #%(id)s"
+
+#: app/stats.py:581
+#, python-format
+msgid "This roll: %(totals)s"
+msgstr "Questo rotolo: %(totals)s"
+
+#: app/stats.py:591
+#, python-format
+msgid "Previous roll (#%(id)s): %(totals)s"
+msgstr "Rotolo precedente (#%(id)s): %(totals)s"
+
+#: app/stats.py:596
+#, python-format
+msgid "vs previous: %(deltas)s"
+msgstr "rispetto al precedente: %(deltas)s"
+
+#: app/stats.py:614
+#, python-format
+msgid "Average roll: %(totals)s"
+msgstr "Rotolo medio: %(totals)s"
+
+#: app/stats.py:616
+#, python-format
+msgid "vs average: %(deltas)s"
+msgstr "rispetto alla media: %(deltas)s"
+
+#: app/stats.py:635
+msgid "⚠️ This roll has no prints yet. Nothing to close."
+msgstr "⚠️ Questo rotolo non ha ancora stampe. Niente da chiudere."
+
+#: app/stats.py:640
+#, python-format
+msgid ""
+"🔄 New roll started (Roll #%(new)s).\n"
+"\n"
+"Roll #%(closed)s closed: %(totals)s"
+msgstr ""
+"🔄 Nuovo rotolo avviato (Rotolo #%(new)s).\n"
+"\n"
+"Rotolo #%(closed)s chiuso: %(totals)s"
+
+#: app/status.py:72 app/status.py:96
+msgid "less than a minute"
+msgstr "meno di un minuto"
+
+#: app/status.py:81
+#, python-format
+msgid "%(n)s day"
+msgid_plural "%(n)s days"
+msgstr[0] "%(n)s giorno"
+msgstr[1] "%(n)s giorni"
+
+#: app/status.py:85
+#, python-format
+msgid "%(n)s hour"
+msgid_plural "%(n)s hours"
+msgstr[0] "%(n)s ora"
+msgstr[1] "%(n)s ore"
+
+#: app/status.py:90
+#, python-format
+msgid "%(n)s minute"
+msgid_plural "%(n)s minutes"
+msgstr[0] "%(n)s minuto"
+msgstr[1] "%(n)s minuti"
+
+#: app/status.py:102
+msgid "service was stopped"
+msgstr "il servizio è stato fermato"
+
+#: app/status.py:104
+msgid "connection to Telegram failed"
+msgstr "connessione a Telegram non riuscita"
+
+#: app/status.py:106
+msgid "unexpected shutdown (crash or kill)"
+msgstr "arresto imprevisto (crash o kill)"
+
+#: app/status.py:237
+msgid "🟢 Bot online"
+msgstr "🟢 Bot online"
+
+#: app/status.py:240
+#, python-format
+msgid "⏱️ Was offline for %(duration)s"
+msgstr "⏱️ È rimasto offline per %(duration)s"
+
+#: app/status.py:241 app/status.py:288
+#, python-format
+msgid "📋 Reason: %(reason)s"
+msgstr "📋 Motivo: %(reason)s"
+
+#: app/status.py:279
+msgid "🟢 Status: online"
+msgstr "🟢 Stato: online"
+
+#: app/status.py:280
+#, python-format
+msgid "⏱️ Uptime: %(uptime)s"
+msgstr "⏱️ Attivo da: %(uptime)s"
+
+#: app/status.py:284
+msgid "🔴 Status: offline"
+msgstr "🔴 Stato: offline"
+
+#: app/status.py:285
+#, python-format
+msgid "⏱️ Offline for: %(duration)s"
+msgstr "⏱️ Offline da: %(duration)s"
+
+#: app/status.py:335
+#, python-format
+msgid "private %(old)s -> %(new)s"
+msgstr "privato %(old)s -> %(new)s"
+
+#: app/status.py:341
+#, python-format
+msgid "public IPv4 %(old)s -> %(new)s"
+msgstr "IPv4 pubblico %(old)s -> %(new)s"
+
+#: app/status.py:349
+#, python-format
+msgid "public IPv6 %(old)s -> %(new)s"
+msgstr "IPv6 pubblico %(old)s -> %(new)s"
+
+#: app/status.py:363
+#, python-format
+msgid ""
+"🌐 IP address changed\n"
+"\n"
+"%(ips)s"
+msgstr ""
+"🌐 Indirizzo IP cambiato\n"
+"\n"
+"%(ips)s"
+
+#: app/status.py:551
+#, python-format
+msgid ""
+"🔴 Bot going offline\n"
+"📋 Reason: %(reason)s"
+msgstr ""
+"🔴 Il bot va offline\n"
+"📋 Motivo: %(reason)s"

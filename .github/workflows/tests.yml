@@ -148,6 +148,20 @@ jobs:
         # Printed once so a future failures can be tied to a library upgrade.
         run: magick -version || convert -version
 
+      - name: Validate translation catalogs
+        # The .mo files are compiled at startup and are not tracked, so CI only
+        # checks that every .po parses and that no entry is fuzzy. A malformed
+        # catalog would otherwise only surface when the bot starts.
+        run: |
+          for po in locales/*.po; do
+            lang="$(basename "$po" .po)"
+            pybabel compile -i "$po" -o "locales/$lang.mo" --statistics
+            if pybabel compile -i "$po" -o "locales/$lang.mo" --use-fuzzy --statistics 2>&1 | grep -q "fuzzy"; then
+              echo "::error::$po contains fuzzy entries."
+              exit 1
+            fi
+          done
+
       - name: Run the test suite
         env:
           # The tests set their own fake values; this keeps the intent explicit

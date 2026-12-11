@@ -270,10 +270,10 @@ def test_paper_delta_uses_metres_for_large_changes():
 
 
 def test_count_delta_signs_and_plurals():
-    assert format_count_delta(5, 3, "sticker", "stickers") == "+2 stickers"
-    assert format_count_delta(3, 5, "sticker", "stickers") == "−2 stickers"
-    assert format_count_delta(4, 3, "sticker", "stickers") == "+1 sticker"
-    assert format_count_delta(3, 3, "participant", "participants") == "+0 participants"
+    assert format_count_delta(5, 3, "sticker") == "+2 stickers"
+    assert format_count_delta(3, 5, "sticker") == "−2 stickers"
+    assert format_count_delta(4, 3, "sticker") == "+1 sticker"
+    assert format_count_delta(3, 3, "participant") == "+0 participants"
 
 
 # --------------------------------------------------------------------------- #

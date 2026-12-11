@@ -9,6 +9,12 @@ AUDIO_DIR = BASE_DIR / "audio"
 
 BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+
+# Language for messages that have no user context (admin alerts, heartbeat,
+# startup/shutdown). Per-user messages follow the Telegram UI language instead.
+# Supported: en, it. An unsupported value falls back to English.
+BOT_LANGUAGE = os.getenv("BOT_LANGUAGE", "en")
+
 ADMIN_USER_ID = int(os.environ["ADMIN_TELEGRAM_USER"]) if os.getenv("ADMIN_TELEGRAM_USER") else None
 ALLOWED_USERS = {
     int(uid)

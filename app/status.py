@@ -19,6 +19,7 @@ from app.config import (
     STATUS_HEARTBEAT_SECONDS,
     STATUS_STATE_FILE,
 )
+from app.i18n import _, format_decimal_local, ngettext
 from app.netinfo import collect_ips, format_ips
 
 logger = logging.getLogger(__name__)
@@ -68,7 +69,7 @@ def format_duration(delta: timedelta) -> str:
     """Render a duration as ``"2 days, 3 hours, 15 minutes"``."""
     total_seconds = int(delta.total_seconds())
     if total_seconds < 60:
-        return "less than a minute"
+        return _("less than a minute")
 
     days, remainder = divmod(total_seconds, 86400)
     hours, remainder = divmod(remainder, 3600)
@@ -76,25 +77,36 @@ def format_duration(delta: timedelta) -> str:
 
     parts: list[str] = []
     if days:
-        parts.append(f"{days} day" + ("s" if days != 1 else ""))
+        parts.append(
+            ngettext("%(n)s day", "%(n)s days", days, n=format_decimal_local(days, "#,##0"))
+        )
     if hours:
-        parts.append(f"{hours} hour" + ("s" if hours != 1 else ""))
+        parts.append(
+            ngettext("%(n)s hour", "%(n)s hours", hours, n=format_decimal_local(hours, "#,##0"))
+        )
     if minutes:
-        parts.append(f"{minutes} minute" + ("s" if minutes != 1 else ""))
-    return ", ".join(parts) if parts else "less than a minute"
+        parts.append(
+            ngettext(
+                "%(n)s minute",
+                "%(n)s minutes",
+                minutes,
+                n=format_decimal_local(minutes, "#,##0"),
+            )
+        )
+    return ", ".join(parts) if parts else _("less than a minute")
 
 
 def describe_reason(code: str | None, detail: str | None = None) -> str:
     """Human-readable offline reason."""
     if code == "service_stopped":
-        return "service was stopped"
+        return _("service was stopped")
     if code == "connection_lost":
-        return "connection to Telegram failed"
+        return _("connection to Telegram failed")
     if code == "unexpected":
-        return "unexpected shutdown (crash or kill)"
+        return _("unexpected shutdown (crash or kill)")
     if code:
         return code
-    return "unknown"
+    return _("unknown")
 
 
 # --------------------------------------------------------------------------- #
@@ -222,11 +234,11 @@ def _online_message(
     public_ipv6: str | None,
     include_network: bool = True,
 ) -> str:
-    lines = ["🟢 Bot online"]
+    lines = [_("🟢 Bot online")]
     if downtime is not None:
         lines.append("")
-        lines.append(f"⏱️ Was offline for {format_duration(downtime)}")
-        lines.append(f"📋 Reason: {describe_reason(reason_code, reason_detail)}")
+        lines.append(_("⏱️ Was offline for %(duration)s", duration=format_duration(downtime)))
+        lines.append(_("📋 Reason: %(reason)s", reason=describe_reason(reason_code, reason_detail)))
     if include_network:
         lines.append("")
         lines.append(format_ips(private_ip, public_ipv4, public_ipv6))
@@ -263,18 +275,20 @@ def build_status_text(started_at: datetime | None = None) -> str:
 
     if state.get("status") == "online":
         since = started_at or _parse(state.get("since"))
-        uptime = format_duration(now - since) if since else "unknown"
-        lines.append("🟢 Status: online")
-        lines.append(f"⏱️ Uptime: {uptime}")
+        uptime = format_duration(now - since) if since else _("unknown")
+        lines.append(_("🟢 Status: online"))
+        lines.append(_("⏱️ Uptime: %(uptime)s", uptime=uptime))
     else:
         since = _parse(state.get("since"))
-        offline_for = format_duration(now - since) if since else "unknown"
-        lines.append("🔴 Status: offline")
-        lines.append(f"⏱️ Offline for: {offline_for}")
+        offline_for = format_duration(now - since) if since else _("unknown")
+        lines.append(_("🔴 Status: offline"))
+        lines.append(_("⏱️ Offline for: %(duration)s", duration=offline_for))
         lines.append(
-            "📋 Reason: "
-            + describe_reason(
-                state.get("last_offline_reason"), state.get("last_offline_detail")
+            _(
+                "📋 Reason: %(reason)s",
+                reason=describe_reason(
+                    state.get("last_offline_reason"), state.get("last_offline_detail")
+                ),
             )
         )
 
@@ -318,18 +332,22 @@ async def _check_ip_change(app) -> None:
 
     changes: list[str] = []
     if old_private and private_ip != old_private:
-        changes.append(f"private {old_private} -> {private_ip}")
+        changes.append(_("private %(old)s -> %(new)s", old=old_private, new=private_ip))
 
     if public_ipv4 is not None:
         # IPv4 is reliable: it is the only address that matters.
         if old_ipv4 and public_ipv4 != old_ipv4:
-            changes.append(f"public IPv4 {old_ipv4} -> {public_ipv4}")
+            changes.append(
+                _("public IPv4 %(old)s -> %(new)s", old=old_ipv4, new=public_ipv4)
+            )
         state["public_ipv4"] = public_ipv4
         state["public_ipv6"] = None
     else:
         # IPv4 unavailable: fall back to IPv6, compared only with a previous IPv6.
         if old_ipv6 and public_ipv6 != old_ipv6:
-            changes.append(f"public IPv6 {old_ipv6} -> {public_ipv6}")
+            changes.append(
+                _("public IPv6 %(old)s -> %(new)s", old=old_ipv6, new=public_ipv6)
+            )
         state["public_ipv6"] = public_ipv6
 
     state["private_ip"] = private_ip
@@ -341,7 +359,10 @@ async def _check_ip_change(app) -> None:
     logger.warning("IP address changed: %s", "; ".join(changes))
     await _notify(
         app,
-        "🌐 IP address changed\n\n" + format_ips(private_ip, public_ipv4, public_ipv6),
+        _(
+            "🌐 IP address changed\n\n%(ips)s",
+            ips=format_ips(private_ip, public_ipv4, public_ipv6),
+        ),
     )
 
 
@@ -526,8 +547,10 @@ async def on_shutdown(app) -> None:
 
     await _notify(
         app,
-        "🔴 Bot going offline\n📋 Reason: "
-        + describe_reason(
-            state.get("last_offline_reason"), state.get("last_offline_detail")
+        _(
+            "🔴 Bot going offline\n📋 Reason: %(reason)s",
+            reason=describe_reason(
+                state.get("last_offline_reason"), state.get("last_offline_detail")
+            ),
         ),
     )
